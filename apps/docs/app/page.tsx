@@ -5,6 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import TopBar from './components/TopBar/TopBar';
 import Footer from './components/Footer/Footer';
+import FeedbackWidget from './components/FeedbackWidget/FeedbackWidget';
 import { highlightCode } from '../utils/highlightCode';
 import styles from './page.module.css';
 
@@ -395,6 +396,7 @@ export default function HomePage() {
       </main>
 
       <Footer />
+      <FeedbackWidget />
     </div>
   );
 }

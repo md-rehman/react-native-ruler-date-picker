@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import TopBar from '../components/TopBar/TopBar';
 import DocsSidebar from '../components/DocsSidebar/DocsSidebar';
 import Footer from '../components/Footer/Footer';
+import FeedbackWidget from '../components/FeedbackWidget/FeedbackWidget';
 import styles from './docs.module.css';
 
 export default function DocsLayoutClient({
@@ -45,6 +46,7 @@ export default function DocsLayoutClient({
       </div>
 
       <Footer />
+      <FeedbackWidget />
     </div>
   );
 }
