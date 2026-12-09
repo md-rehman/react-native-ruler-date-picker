@@ -1,3 +1,8 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   basePath: '/react-native-ruler-date-picker',
@@ -34,6 +39,9 @@ const nextConfig = {
       ...(config.resolve.alias || {}),
       'react-native$': 'react-native-web',
       'expo-haptics$': false,
+      // Deduplicate Reanimated and Gesture Handler across apps/docs and workspace packages
+      'react-native-reanimated': path.resolve(__dirname, 'node_modules/react-native-reanimated'),
+      'react-native-gesture-handler': path.resolve(__dirname, 'node_modules/react-native-gesture-handler'),
     }
     config.resolve.extensions = [
       '.web.js',
