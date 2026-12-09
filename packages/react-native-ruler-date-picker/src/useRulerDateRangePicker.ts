@@ -4,7 +4,6 @@ import {
   useSharedValue,
   withDecay,
   withTiming,
-  useAnimatedReaction,
   runOnJS,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -28,6 +27,7 @@ import {
   useResolvedTheme,
 } from './utils';
 import { useHaptics } from './useHaptics';
+import { useRulerTickReaction } from './useRulerTickReaction';
 
 /**
  * Return interface for the `useRulerDateRangePicker` headless hook.
@@ -155,10 +155,10 @@ export function useRulerDateRangePicker(
   // ── Shared Values ─────────────────────────────────────────────────────────
   const translateX = useSharedValue(-activeOffset * tickSpacing);
   const contextX = useSharedValue(0);
-  const previousIndex = useSharedValue(-activeOffset);
+  const previousIndex = useSharedValue(activeOffset);
   const isFastMode = useSharedValue(false);
 
-  const [windowCenter, setWindowCenter] = useState<number>(-activeOffset);
+  const [windowCenter, setWindowCenter] = useState<number>(activeOffset);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const windowDimensions = useWindowDimensions();
@@ -317,30 +317,16 @@ export function useRulerDateRangePicker(
   );
 
   // ── Animated Reaction ─────────────────────────────────────────────────────
-  useAnimatedReaction(
-    () => Math.round(-translateX.value / tickSpacing),
-    (index, prev) => {
-      if (index !== prev && index >= minOffset && index <= maxOffset) {
-        previousIndex.value = index;
-        const ticksSkipped = prev !== null ? Math.abs(index - prev) : 1;
-        const shouldBeFast = ticksSkipped > fastSwipeTickThreshold;
-
-        if (shouldBeFast && !isFastMode.value) {
-          isFastMode.value = true;
-          runOnJS(onTickChanged)(index, true);
-        } else if (!shouldBeFast && isFastMode.value) {
-          isFastMode.value = false;
-          runOnJS(onTickChanged)(index, false);
-        } else if (!shouldBeFast) {
-          runOnJS(onTickChanged)(index, false);
-        }
-        if (shouldBeFast && isFastMode.value) {
-          runOnJS(onTickChanged)(index, true);
-        }
-      }
-    },
-    [tickSpacing, minOffset, maxOffset, fastSwipeTickThreshold]
-  );
+  useRulerTickReaction({
+    translateX,
+    tickSpacing,
+    minOffset,
+    maxOffset,
+    fastSwipeTickThreshold,
+    previousIndex,
+    isFastMode,
+    onTickChanged,
+  });
 
   // ── Pan Gesture ───────────────────────────────────────────────────────────
   const panGesture = useMemo(() => {

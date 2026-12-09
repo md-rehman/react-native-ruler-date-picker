@@ -4,7 +4,6 @@ import {
   useSharedValue,
   withDecay,
   withTiming,
-  useAnimatedReaction,
   runOnJS,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -27,6 +26,7 @@ import {
   useResolvedTheme,
 } from './utils';
 import { useHaptics } from './useHaptics';
+import { useRulerTickReaction } from './useRulerTickReaction';
 
 export interface UseRulerDatePickerReturn {
   // Animated values
@@ -126,7 +126,7 @@ export function useRulerDatePicker(
   // ── Animated Values ───────────────────────────────────────────────────────
   const translateX = useSharedValue(-initialOffsetDays * tickSpacing);
   const contextX = useSharedValue(0);
-  const previousIndex = useSharedValue(-initialOffsetDays);
+  const previousIndex = useSharedValue(initialOffsetDays);
   const isFastMode = useSharedValue(false);
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -134,13 +134,17 @@ export function useRulerDatePicker(
   const [selectedDateStr, setSelectedDateStr] = useState<string>(
     formatDateString(initialDate)
   );
-  const [windowCenter, setWindowCenter] = useState<number>(-initialOffsetDays);
+  const [windowCenter, setWindowCenter] = useState<number>(initialOffsetDays);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const windowDimensions = useWindowDimensions();
   const width = props.width ?? windowDimensions.width;
 
   const halfVisible = Math.ceil(width / 2 / tickSpacing);
   const windowSize = halfVisible + bufferTicks;
+  const selectedOffset = useMemo(
+    () => dateToDayOffset(selectedDate, todayTime),
+    [selectedDate, todayTime]
+  );
 
   // ── Visible Ticks Resolution ──────────────────────────────────────────────
   const visibleTicks = useMemo(() => {
@@ -151,7 +155,7 @@ export function useRulerDatePicker(
     for (let i = start; i <= end; i++) {
       const d = dayOffsetToDate(i, todayTime);
       const isToday = i === 0;
-      const isSelected = formatDateString(d) === selectedDateStr;
+      const isSelected = i === selectedOffset;
 
       resolved.push(
         resolveTick(
@@ -174,7 +178,7 @@ export function useRulerDatePicker(
     minOffset,
     maxOffset,
     todayTime,
-    selectedDateStr,
+    selectedOffset,
     rules,
     theme,
     tickWidth,
@@ -239,30 +243,16 @@ export function useRulerDatePicker(
   );
 
   // ── Animated Reaction ─────────────────────────────────────────────────────
-  useAnimatedReaction(
-    () => Math.round(-translateX.value / tickSpacing),
-    (index, prev) => {
-      if (index !== prev && index >= minOffset && index <= maxOffset) {
-        previousIndex.value = index;
-        const ticksSkipped = prev !== null ? Math.abs(index - prev) : 1;
-        const shouldBeFast = ticksSkipped > fastSwipeTickThreshold;
-
-        if (shouldBeFast && !isFastMode.value) {
-          isFastMode.value = true;
-          runOnJS(onTickChanged)(index, true);
-        } else if (!shouldBeFast && isFastMode.value) {
-          isFastMode.value = false;
-          runOnJS(onTickChanged)(index, false);
-        } else if (!shouldBeFast) {
-          runOnJS(onTickChanged)(index, false);
-        }
-        if (shouldBeFast && isFastMode.value) {
-          runOnJS(onTickChanged)(index, true);
-        }
-      }
-    },
-    [tickSpacing, minOffset, maxOffset, fastSwipeTickThreshold]
-  );
+  useRulerTickReaction({
+    translateX,
+    tickSpacing,
+    minOffset,
+    maxOffset,
+    fastSwipeTickThreshold,
+    previousIndex,
+    isFastMode,
+    onTickChanged,
+  });
 
   // ── Pan Gesture ───────────────────────────────────────────────────────────
   const panGesture = useMemo(() => {
