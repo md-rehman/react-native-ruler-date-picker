@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { submitFeedbackAction, FeedbackCategory } from '../../actions/feedback';
 import styles from './FeedbackWidget.module.css';
 
@@ -36,38 +36,61 @@ export default function FeedbackModal({ isOpen, onClose, pageUrl }: FeedbackModa
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+    if (autoCloseTimerRef.current) {
+      clearTimeout(autoCloseTimerRef.current);
+      autoCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const resetForm = useCallback(() => {
+    setRating(0);
+    setHoveredRating(0);
+    setCategory('general');
+    setFeedback('');
+    setEmail('');
+    setHoneypot('');
+    setIsSubmitting(false);
+    setIsSuccess(false);
+    setErrorMessage(null);
+  }, []);
+
+  // Reset states when closed
+  const handleClose = useCallback(() => {
+    clearTimers();
+    onClose();
+    resetTimerRef.current = setTimeout(resetForm, 250);
+  }, [clearTimers, onClose, resetForm]);
+
   // Close on Escape key
   useEffect(() => {
+    if (!isOpen) return;
+
+    clearTimers();
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
+      if (e.key === 'Escape') {
+        handleClose();
       }
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+    window.addEventListener('keydown', handleKeyDown);
+    document.body.style.overflow = 'hidden';
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose, clearTimers]);
 
-  // Reset states when closed
-  const handleClose = () => {
-    onClose();
-    setTimeout(() => {
-      setRating(0);
-      setHoveredRating(0);
-      setCategory('general');
-      setFeedback('');
-      setEmail('');
-      setHoneypot('');
-      setIsSubmitting(false);
-      setIsSuccess(false);
-      setErrorMessage(null);
-    }, 250);
-  };
+  useEffect(() => {
+    return () => clearTimers();
+  }, [clearTimers]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,15 +115,15 @@ export default function FeedbackModal({ isOpen, onClose, pageUrl }: FeedbackModa
         category,
         feedback: feedback.trim() || undefined,
         email: email.trim() || undefined,
-        pageUrl: pageUrl || (typeof window !== 'undefined' ? window.location.pathname : '/'),
-        libraryVersion: '0.2.1',
+        page_url: pageUrl || (typeof window !== 'undefined' ? window.location.pathname : '/'),
+        library_version: '0.2.1',
         metadata: clientMetadata,
         _hp: honeypot,
       });
 
       if (result.success) {
         setIsSuccess(true);
-        setTimeout(() => {
+        autoCloseTimerRef.current = setTimeout(() => {
           handleClose();
         }, 3200);
       } else {
@@ -183,7 +206,7 @@ export default function FeedbackModal({ isOpen, onClose, pageUrl }: FeedbackModa
             <div className={styles.body}>
               {/* Error Banner */}
               {errorMessage && (
-                <div className={styles.errorBanner}>
+                <div className={styles.errorBanner} role="alert">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="8" x2="12" y2="12" />
@@ -271,6 +294,7 @@ export default function FeedbackModal({ isOpen, onClose, pageUrl }: FeedbackModa
                   className={styles.input}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  maxLength={254}
                   placeholder="you@example.com (only if you'd like a reply)"
                 />
               </div>

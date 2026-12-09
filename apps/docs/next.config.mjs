@@ -1,6 +1,18 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   basePath: '/react-native-ruler-date-picker',
+  experimental: {
+    serverActions: {
+      // Allow Server Actions when proxied behind md-rehman.dev Multi-Zone rewrites
+      allowedOrigins: [
+        'md-rehman.dev',
+        '*.md-rehman.dev',
+        'react-native-ruler-date-picker-docs.vercel.app',
+        'localhost:3000',
+        'localhost:4000',
+      ],
+    },
+  },
   async redirects() {
     return [
       {
