@@ -16,7 +16,12 @@ import type {
 } from './types';
 import { DEFAULTS, MS_PER_DAY } from './defaults';
 import { resolveTickRules } from './presets';
-import { resolveTick } from './tickResolver';
+import {
+  computeTickWindowSize,
+  createTickWindowCache,
+  resolveCachedTickWindow,
+  type TickWindowCache,
+} from './tickWindowCache';
 import {
   formatDateString,
   normalizeDate,
@@ -139,50 +144,72 @@ export function useRulerDatePicker(
   const windowDimensions = useWindowDimensions();
   const width = props.width ?? windowDimensions.width;
 
-  const halfVisible = Math.ceil(width / 2 / tickSpacing);
-  const windowSize = halfVisible + bufferTicks;
+  const windowSize = computeTickWindowSize(width, tickSpacing, bufferTicks);
   const selectedOffset = useMemo(
     () => dateToDayOffset(selectedDate, todayTime),
     [selectedDate, todayTime]
   );
 
   // ── Visible Ticks Resolution ──────────────────────────────────────────────
-  const visibleTicks = useMemo(() => {
-    const resolved: ResolvedTick[] = [];
-    const start = Math.max(windowCenter - windowSize, minOffset);
-    const end = Math.min(windowCenter + windowSize, maxOffset);
+  const tickCacheRef = useRef<TickWindowCache | null>(null);
+  if (!tickCacheRef.current) {
+    tickCacheRef.current = createTickWindowCache();
+  }
 
-    for (let i = start; i <= end; i++) {
-      const d = dayOffsetToDate(i, todayTime);
-      const isToday = i === 0;
-      const isSelected = i === selectedOffset;
+  const visibleTicks = useMemo(
+    () =>
+      resolveCachedTickWindow({
+        cache: tickCacheRef.current!,
+        windowCenter,
+        windowSize,
+        minOffset,
+        maxOffset,
+        todayTime,
+        rules,
+        theme,
+        tickWidth,
+        isOffsetSelected: (offset) => offset === selectedOffset,
+      }),
+    [
+      windowCenter,
+      windowSize,
+      minOffset,
+      maxOffset,
+      todayTime,
+      selectedOffset,
+      rules,
+      theme,
+      tickWidth,
+    ]
+  );
 
-      resolved.push(
-        resolveTick(
-          {
-            date: d,
-            offset: i,
-            isToday,
-            isSelected,
-          },
-          rules,
-          theme,
-          tickWidth
-        )
-      );
+  const pendingEchoDatesRef = useRef<Array<{ dateStr: string; ts: number }>>([]);
+
+  const clearDebounceTimer = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
-    return resolved;
-  }, [
-    windowCenter,
-    windowSize,
-    minOffset,
-    maxOffset,
-    todayTime,
-    selectedOffset,
-    rules,
-    theme,
-    tickWidth,
-  ]);
+  }, []);
+
+  useEffect(() => clearDebounceTimer, [clearDebounceTimer]);
+
+  const emitOnChange = useCallback(
+    (d: Date, dateStr: string) => {
+      if (!onChange) return;
+      const now = Date.now();
+      const queue = pendingEchoDatesRef.current.filter(
+        (entry) => now - entry.ts <= 1000
+      );
+      queue.push({ dateStr, ts: now });
+      if (queue.length > 8) {
+        queue.shift();
+      }
+      pendingEchoDatesRef.current = queue;
+      onChange(d, dateStr);
+    },
+    [onChange]
+  );
 
   // ── Tick Changed Callback ─────────────────────────────────────────────────
   const onTickChanged = useCallback(
@@ -207,16 +234,16 @@ export function useRulerDatePicker(
         return prev;
       });
 
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      clearDebounceTimer();
       debounceTimerRef.current = setTimeout(() => {
-        onChange?.(d, dateStr);
+        debounceTimerRef.current = null;
+        emitOnChange(d, dateStr);
       }, debounceMs);
     },
     [
       todayTime,
-      onChange,
+      emitOnChange,
+      clearDebounceTimer,
       debounceMs,
       startContinuousHaptic,
       stopContinuousHaptic,
@@ -227,6 +254,7 @@ export function useRulerDatePicker(
   // ── Animation Settled Callback ────────────────────────────────────────────
   const onAnimationSettled = useCallback(
     (index: number) => {
+      clearDebounceTimer();
       stopContinuousHaptic();
       fireDiscreteHaptic();
 
@@ -237,10 +265,23 @@ export function useRulerDatePicker(
       setSelectedDateStr(dateStr);
       setWindowCenter(index);
 
-      onChange?.(d, dateStr);
+      emitOnChange(d, dateStr);
     },
-    [todayTime, onChange, stopContinuousHaptic, fireDiscreteHaptic]
+    [
+      todayTime,
+      emitOnChange,
+      clearDebounceTimer,
+      stopContinuousHaptic,
+      fireDiscreteHaptic,
+    ]
   );
+
+  const onAnimationSettledRef = useRef(onAnimationSettled);
+  onAnimationSettledRef.current = onAnimationSettled;
+
+  const notifyAnimationSettled = useCallback((index: number) => {
+    onAnimationSettledRef.current(index);
+  }, []);
 
   // ── Animated Reaction ─────────────────────────────────────────────────────
   useRulerTickReaction({
@@ -259,6 +300,7 @@ export function useRulerDatePicker(
     return Gesture.Pan()
       .onStart(() => {
         contextX.value = translateX.value;
+        runOnJS(clearDebounceTimer)();
       })
       .onUpdate((event) => {
         translateX.value = contextX.value + event.translationX;
@@ -287,7 +329,7 @@ export function useRulerDatePicker(
                   if (done) {
                     isFastMode.value = false;
                     const index = Math.round(-snappedX / tickSpacing);
-                    runOnJS(onAnimationSettled)(index);
+                    runOnJS(notifyAnimationSettled)(index);
                   }
                 }
               );
@@ -295,7 +337,16 @@ export function useRulerDatePicker(
           }
         );
       });
-  }, [contextX, translateX, minOffset, maxOffset, tickSpacing, onAnimationSettled, isFastMode]);
+  }, [
+    contextX,
+    translateX,
+    minOffset,
+    maxOffset,
+    tickSpacing,
+    clearDebounceTimer,
+    notifyAnimationSettled,
+    isFastMode,
+  ]);
 
   // ── Programmatic Control ──────────────────────────────────────────────────
   const scrollToDate = useCallback(
@@ -333,7 +384,23 @@ export function useRulerDatePicker(
     if (value !== undefined && value !== prevValuePropRef.current) {
       prevValuePropRef.current = value;
       const target = normalizeDate(value);
-      if (formatDateString(target) !== formatDateString(selectedDate)) {
+      const targetStr = formatDateString(target);
+
+      const now = Date.now();
+      const queue = pendingEchoDatesRef.current;
+      let echoIdx = -1;
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].dateStr === targetStr && now - queue[i].ts <= 1000) {
+          echoIdx = i;
+          break;
+        }
+      }
+      if (echoIdx !== -1) {
+        queue.splice(0, echoIdx + 1);
+        return;
+      }
+
+      if (targetStr !== formatDateString(selectedDate)) {
         scrollToDate(target, true);
       }
     }

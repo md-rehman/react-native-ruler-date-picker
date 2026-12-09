@@ -13,7 +13,7 @@ export const DEFAULTS = {
   indicatorWidth: 2,
   indicatorHeight: 40,
   todayDotSize: 6,
-  bufferTicks: 24,
+  bufferTicks: 36,
   debounceMs: 100,
   fastSwipeTickThreshold: 1,
   continuousHapticIntervalMs: 20,

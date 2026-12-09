@@ -17,7 +17,12 @@ import type {
 } from './types';
 import { DEFAULTS, MS_PER_DAY } from './defaults';
 import { resolveTickRules } from './presets';
-import { resolveTick } from './tickResolver';
+import {
+  computeTickWindowSize,
+  createTickWindowCache,
+  resolveCachedTickWindow,
+  type TickWindowCache,
+} from './tickWindowCache';
 import {
   formatDateString,
   normalizeDate,
@@ -164,49 +169,42 @@ export function useRulerDateRangePicker(
   const windowDimensions = useWindowDimensions();
   const width = props.width ?? windowDimensions.width;
 
-  const halfVisible = Math.ceil(width / 2 / tickSpacing);
-  const windowSize = halfVisible + bufferTicks;
+  const windowSize = computeTickWindowSize(width, tickSpacing, bufferTicks);
 
   // ── Visible Ticks Resolution ──────────────────────────────────────────────
-  const visibleTicks = useMemo(() => {
-    const resolved: ResolvedTick[] = [];
-    const start = Math.max(windowCenter - windowSize, minOffset);
-    const end = Math.min(windowCenter + windowSize, maxOffset);
+  const tickCacheRef = useRef<TickWindowCache | null>(null);
+  if (!tickCacheRef.current) {
+    tickCacheRef.current = createTickWindowCache();
+  }
 
-    for (let i = start; i <= end; i++) {
-      const d = dayOffsetToDate(i, todayTime);
-      const isToday = i === 0;
-      const isSelected = i === startOffset || i === endOffset;
-      const isInRange = i >= startOffset && i <= endOffset;
-
-      resolved.push(
-        resolveTick(
-          {
-            date: d,
-            offset: i,
-            isToday,
-            isSelected,
-            isInRange,
-          },
-          rules,
-          theme,
-          tickWidth
-        )
-      );
-    }
-    return resolved;
-  }, [
-    windowCenter,
-    windowSize,
-    minOffset,
-    maxOffset,
-    todayTime,
-    startOffset,
-    endOffset,
-    rules,
-    theme,
-    tickWidth,
-  ]);
+  const visibleTicks = useMemo(
+    () =>
+      resolveCachedTickWindow({
+        cache: tickCacheRef.current!,
+        windowCenter,
+        windowSize,
+        minOffset,
+        maxOffset,
+        todayTime,
+        rules,
+        theme,
+        tickWidth,
+        isOffsetSelected: (offset) => offset === startOffset || offset === endOffset,
+        isOffsetInRange: (offset) => offset >= startOffset && offset <= endOffset,
+      }),
+    [
+      windowCenter,
+      windowSize,
+      minOffset,
+      maxOffset,
+      todayTime,
+      startOffset,
+      endOffset,
+      rules,
+      theme,
+      tickWidth,
+    ]
+  );
 
   // ── Notify Change ─────────────────────────────────────────────────────────
   const emitChange = useCallback(
@@ -328,6 +326,13 @@ export function useRulerDateRangePicker(
     onTickChanged,
   });
 
+  const onAnimationSettledRef = useRef(onAnimationSettled);
+  onAnimationSettledRef.current = onAnimationSettled;
+
+  const notifyAnimationSettled = useCallback((index: number) => {
+    onAnimationSettledRef.current(index);
+  }, []);
+
   // ── Pan Gesture ───────────────────────────────────────────────────────────
   const panGesture = useMemo(() => {
     return Gesture.Pan()
@@ -361,7 +366,7 @@ export function useRulerDateRangePicker(
                   if (done) {
                     isFastMode.value = false;
                     const index = Math.round(-snappedX / tickSpacing);
-                    runOnJS(onAnimationSettled)(index);
+                    runOnJS(notifyAnimationSettled)(index);
                   }
                 }
               );
@@ -369,7 +374,15 @@ export function useRulerDateRangePicker(
           }
         );
       });
-  }, [contextX, translateX, minOffset, maxOffset, tickSpacing, onAnimationSettled, isFastMode]);
+  }, [
+    contextX,
+    translateX,
+    minOffset,
+    maxOffset,
+    tickSpacing,
+    notifyAnimationSettled,
+    isFastMode,
+  ]);
 
   // ── Switch Active Handle ──────────────────────────────────────────────────
   const scrollToHandle = useCallback(
