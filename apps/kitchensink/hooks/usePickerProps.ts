@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
+import { formatDateString } from 'react-native-ruler-date-picker';
 import { EXAMPLES, ExamplePreset, ComponentType } from '../data/examples';
 
-const DEFAULT_TODAY_STR = new Date().toISOString().split('T')[0];
+const DEFAULT_TODAY_STR = formatDateString(new Date());
 
 export function usePickerProps() {
   const [componentType, setComponentType] = useState<ComponentType>(

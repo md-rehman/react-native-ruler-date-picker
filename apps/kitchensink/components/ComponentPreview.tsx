@@ -14,6 +14,7 @@ import {
   useRulerDatePicker,
   useRulerDateRangePicker,
   formatDateString,
+  normalizeDate,
   DateRange,
 } from 'react-native-ruler-date-picker';
 import { ComponentType } from '../data/examples';
@@ -221,14 +222,23 @@ export const ComponentPreview: React.FC<ComponentPreviewProps> = ({
   // Sync value prop
   useEffect(() => {
     if (pickerProps.value && typeof pickerProps.value === 'string') {
-      const parsed = new Date(pickerProps.value);
+      const parsedRaw = new Date(pickerProps.value);
+      const parsed = isNaN(parsedRaw.getTime())
+        ? parsedRaw
+        : normalizeDate(pickerProps.value);
       if (!isNaN(parsed.getTime())) {
         setSelectedDate(parsed);
-        setDateStr(pickerProps.value);
+        setDateStr(formatDateString(parsed));
       }
     } else if (pickerProps.value && typeof pickerProps.value === 'object' && pickerProps.value.start) {
-      const s = new Date(pickerProps.value.start);
-      const e = new Date(pickerProps.value.end);
+      const rawStart = new Date(pickerProps.value.start);
+      const rawEnd = new Date(pickerProps.value.end);
+      const s = isNaN(rawStart.getTime())
+        ? rawStart
+        : normalizeDate(pickerProps.value.start);
+      const e = isNaN(rawEnd.getTime())
+        ? rawEnd
+        : normalizeDate(pickerProps.value.end);
       if (!isNaN(s.getTime()) && !isNaN(e.getTime())) {
         setRange({ start: s, end: e });
       }

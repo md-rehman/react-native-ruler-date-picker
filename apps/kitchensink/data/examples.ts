@@ -25,9 +25,19 @@ export interface ExampleSection {
   items: ExamplePreset[];
 }
 
-const getTodayStr = () => new Date().toISOString().split('T')[0];
-const getFutureDateStr = (days: number) =>
-  new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+const formatLocalDate = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getTodayStr = () => formatLocalDate(new Date());
+const getFutureDateStr = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return formatLocalDate(d);
+};
 
 export const EXAMPLE_SECTIONS: ExampleSection[] = [
   {
