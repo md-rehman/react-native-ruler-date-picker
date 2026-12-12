@@ -154,7 +154,7 @@ export default function RulerDatePickerAnatomyPage() {
               <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: 4, background: 'rgba(10, 132, 255, 0.1)', color: 'var(--color-accent)', fontWeight: 700 }}>Provider</span>
             </div>
             <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: '0.9rem', lineHeight: 1.55 }}>
-              The brain of the date picker. Houses Reanimated 3 shared values (<code>scrollX</code>, <code>activeIndex</code>), attaches the pan gesture handler, synchronizes controlled date state, and provides the <code>RulerContext</code> to all compound children.
+              The brain of the date picker. Houses Reanimated 3 shared values (<code>translateX</code>), attaches the pan gesture handler, synchronizes controlled date state, and provides the <code>RulerContext</code> to all compound children.
             </p>
           </div>
 
@@ -198,7 +198,7 @@ export default function RulerDatePickerAnatomyPage() {
               <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: 4, background: 'rgba(10, 132, 255, 0.1)', color: 'var(--color-accent)', fontWeight: 700 }}>Label</span>
             </div>
             <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: '0.9rem', lineHeight: 1.55 }}>
-              Displays the currently focused date, month, or year formatted according to <code>formatDate</code> or device locale. Also hosts the optional inline jump-to-today button.
+              Displays the currently focused date, month, or year formatted according to <code>format</code> or device locale. Also hosts the optional inline jump-to-today button.
             </p>
           </div>
 

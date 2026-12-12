@@ -25,9 +25,19 @@ export interface ExampleSection {
   items: ExamplePreset[];
 }
 
-const getTodayStr = () => new Date().toISOString().split('T')[0];
-const getFutureDateStr = (days: number) =>
-  new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+const formatLocalDate = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getTodayStr = () => formatLocalDate(new Date());
+const getFutureDateStr = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return formatLocalDate(d);
+};
 
 export const EXAMPLE_SECTIONS: ExampleSection[] = [
   {
@@ -122,7 +132,7 @@ export const EXAMPLE_SECTIONS: ExampleSection[] = [
           rulerHeight: 64,
           lensEffect: {
             magnification: 1.8,
-            radius: 3,
+            radius: 60,
             scaleTicks: false,
           },
           indicator: { width: 2, height: 42 },
@@ -186,7 +196,6 @@ export const EXAMPLE_SECTIONS: ExampleSection[] = [
           haptics: true,
           highlight: true,
           theme: {
-
             background: '#1A1A1E',
             indicatorColor: '#A78BFA',
             accentColor: '#A78BFA',

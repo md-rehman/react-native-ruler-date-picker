@@ -281,7 +281,7 @@ async function syncSnack() {
 
   // Resolve library version if kitchensink uses workspace:*
   const libraryPkgPath = path.join(rootDir, 'packages', 'react-native-ruler-date-picker', 'package.json');
-  let libraryVersion = '^0.2.1';
+  let libraryVersion = '^0.3.0';
   if (fs.existsSync(libraryPkgPath)) {
     try {
       const libPkg = JSON.parse(fs.readFileSync(libraryPkgPath, 'utf8'));

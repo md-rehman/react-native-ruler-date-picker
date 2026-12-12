@@ -59,4 +59,7 @@ coverage/
 # AI Agent
 .agents/
 
+# Graphify (local knowledge graph)
+graphify-out/
+
 

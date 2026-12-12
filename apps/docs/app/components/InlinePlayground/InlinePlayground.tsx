@@ -37,11 +37,14 @@ import {
   useRulerRangeContext,
   Tick as RNTickComponent,
   formatDateString,
+  type RulerTheme,
 } from 'react-native-ruler-date-picker';
 
 const Tick = RNTickComponent as unknown as React.ComponentType<any>;
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useTheme } from '../../../context/ThemeContext';
+import { resolveDocsPreviewTheme } from '../../../utils/previewTheme';
 import { highlightCode } from '../../../utils/highlightCode';
 import { parseCodeToProps } from '../../../utils/liveCodeParser';
 import styles from './InlinePlayground.module.css';
@@ -154,8 +157,14 @@ export default function InlinePlayground({
     router.push('/playground');
   };
 
+  const { theme: docsTheme } = useTheme();
   const isCodeModified = code.trim() !== jsxCode.trim();
   const effectiveWidth = parsedProps.width ?? previewWidth;
+  const effectiveTheme = resolveDocsPreviewTheme(parsedProps.theme, docsTheme);
+  const effectiveProps = {
+    ...parsedProps,
+    theme: effectiveTheme,
+  };
 
   const renderPreview = () => {
     if (!mounted) {
@@ -182,7 +191,7 @@ export default function InlinePlayground({
               onChange={({ startDate, endDate }) => {
                 setRange({ start: startDate, end: endDate });
               }}
-              {...parsedProps}
+              {...effectiveProps}
             />
           </View>
         </GestureHandlerRootView>
@@ -210,7 +219,7 @@ export default function InlinePlayground({
                 setSelectedDate(date);
                 setDateString(str);
               }}
-              {...parsedProps}
+              {...effectiveProps}
             >
               <RulerHeader showResetToToday={showHeaderReset} resetLabel={headerResetLabel} />
               <RulerTrack>
@@ -247,7 +256,7 @@ export default function InlinePlayground({
                 setSelectedDate(date);
                 setDateString(str);
               }}
-              {...parsedProps}
+              {...effectiveProps}
             >
               <RulerHeader showResetToToday={false} />
               <RulerTrack>
@@ -291,7 +300,7 @@ export default function InlinePlayground({
                 setSelectedDate(date);
                 setDateString(str);
               }}
-              {...parsedProps}
+              {...effectiveProps}
             >
               <RulerHeader showResetToToday={false} />
               <RulerTrack>
@@ -335,7 +344,7 @@ export default function InlinePlayground({
                 setSelectedDate(date);
                 setDateString(str);
               }}
-              {...parsedProps}
+              {...effectiveProps}
             >
               <RulerHeader showResetToToday={false} />
               <RulerTrack>
@@ -376,6 +385,7 @@ export default function InlinePlayground({
               tickSpacing={parsedProps.tickSpacing ?? 28}
               rulerHeight={parsedProps.rulerHeight ?? 64}
               buttonLabel={parsedProps.buttonLabel ?? 'Today'}
+              theme={effectiveTheme}
             />
           </View>
         </GestureHandlerRootView>
@@ -398,6 +408,7 @@ export default function InlinePlayground({
               rulerHeight={parsedProps.rulerHeight ?? 64}
               minSpanDays={parsedProps.minSpanDays ?? 2}
               maxSpanDays={parsedProps.maxSpanDays ?? 21}
+              theme={effectiveTheme}
             />
           </View>
         </GestureHandlerRootView>
@@ -420,7 +431,7 @@ export default function InlinePlayground({
               onChange={({ startDate, endDate }) => {
                 setRange({ start: startDate, end: endDate });
               }}
-              {...parsedProps}
+              {...effectiveProps}
             >
               <RulerRangeHeader />
               <RulerRangeTrack>
@@ -451,7 +462,7 @@ export default function InlinePlayground({
                 setDateString(str);
               }}
               lensEffect
-              {...parsedProps}
+              {...effectiveProps}
             >
               <RulerHeader
                 showResetToToday={parsedProps.headerShowReset ?? false}
@@ -477,7 +488,7 @@ export default function InlinePlayground({
             <CustomContextDemo
               width={effectiveWidth}
               buttonLabel={parsedProps.buttonLabel ?? 'Reset'}
-              {...parsedProps}
+              {...effectiveProps}
             />
           </View>
         </GestureHandlerRootView>
@@ -494,7 +505,7 @@ export default function InlinePlayground({
               if (w > 0) setPreviewWidth(w);
             }}
           >
-            <CustomRangeContextDemo width={effectiveWidth} {...parsedProps} />
+            <CustomRangeContextDemo width={effectiveWidth} {...effectiveProps} />
           </View>
         </GestureHandlerRootView>
       );
@@ -518,7 +529,7 @@ export default function InlinePlayground({
               setDateString(str);
             }}
             lensEffect={type === 'lens'}
-            {...parsedProps}
+            {...effectiveProps}
           />
         </View>
       </GestureHandlerRootView>
@@ -664,11 +675,13 @@ function HeadlessPickerDemo({
   tickSpacing = 28,
   rulerHeight = 60,
   buttonLabel = 'Today',
+  theme,
 }: {
   width: number;
   tickSpacing?: number;
   rulerHeight?: number;
   buttonLabel?: string;
+  theme?: RulerTheme;
 }) {
   const [date, setDate] = useState<Date>(new Date());
   const ruler = useRulerDatePicker({
@@ -676,6 +689,7 @@ function HeadlessPickerDemo({
     width,
     tickSpacing,
     rulerHeight,
+    theme,
     onChange: (d) => setDate(d),
   });
 
@@ -743,12 +757,14 @@ function HeadlessRangeDemo({
   rulerHeight = 60,
   minSpanDays = 2,
   maxSpanDays = 21,
+  theme,
 }: {
   width: number;
   tickSpacing?: number;
   rulerHeight?: number;
   minSpanDays?: number;
   maxSpanDays?: number;
+  theme?: RulerTheme;
 }) {
   const [range, setRange] = useState({
     start: new Date(),
@@ -762,6 +778,7 @@ function HeadlessRangeDemo({
     rulerHeight,
     minSpanDays,
     maxSpanDays,
+    theme,
     onChange: ({ startDate, endDate }) => {
       setRange({ start: startDate, end: endDate });
     },

@@ -165,6 +165,13 @@ function extractTextContent(node: any): string | null {
   return null;
 }
 
+function formatLocalDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getAttributes(elem: any, sourceCode: string): Record<string, any> {
   const attrs: Record<string, any> = {};
   if (!elem.openingElement?.attributes) return attrs;
@@ -179,7 +186,10 @@ function getAttributes(elem: any, sourceCode: string): Record<string, any> {
       } else if (attr.value.type === 'StringLiteral') {
         attrs[propName] = attr.value.value;
       } else if (attr.value.type === 'JSXExpressionContainer') {
-        const val = evaluateExpression(attr.value.expression, sourceCode);
+        let val = evaluateExpression(attr.value.expression, sourceCode);
+        if ((propName === 'minDate' || propName === 'maxDate') && val instanceof Date && !isNaN(val.getTime())) {
+          val = formatLocalDateStr(val);
+        }
         if (val !== undefined) {
           attrs[propName] = val;
         }

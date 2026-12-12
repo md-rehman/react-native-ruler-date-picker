@@ -73,37 +73,37 @@ export default function ThemingPage() {
             {
               name: 'background',
               type: 'string',
-              default: "'transparent' / '#000000'",
+              default: "'transparent'",
               description: 'Background fill color for the ruler viewport arena.',
             },
             {
               name: 'indicatorColor',
               type: 'string',
-              default: "'#007AFF' (Light) / '#0A84FF' (Dark)",
+              default: "'#3B82F6' (Light) / '#60A5FA' (Dark)",
               description: 'Color of the center alignment needle (single picker) or draggable handles (range picker).',
             },
             {
               name: 'accentColor',
               type: 'string',
-              default: "'#007AFF' (Light) / '#0A84FF' (Dark)",
+              default: "'#3B82F6' (Light) / '#60A5FA' (Dark)",
               description: 'Tint applied to active tick markers, today jump button, and selected date badges.',
             },
             {
               name: 'labelColor',
               type: 'string',
-              default: "'#1D1D1F' (Light) / '#F5F5F7' (Dark)",
+              default: "'#6B7280' (Light) / '#9CA3AF' (Dark)",
               description: 'Primary text color for date numbers, month headers, and tick label texts.',
             },
             {
               name: 'defaultTickColor',
               type: 'string',
-              default: "'#C7C7CC' (Light) / '#38383A' (Dark)",
+              default: "'#D1D5DB' (Light) / '#4B5563' (Dark)",
               description: 'Color of standard baseline graduation tick lines.',
             },
             {
               name: 'rangeHighlightColor',
               type: 'string',
-              default: "'rgba(10, 132, 255, 0.25)'",
+              default: "'rgba(59, 130, 246, 0.15)' (Light) / 'rgba(96, 165, 250, 0.2)' (Dark)",
               description: 'Tint of the connecting selection strip between start and end handles in RulerDateRangePicker.',
             },
           ]}
@@ -121,8 +121,8 @@ export default function ThemingPage() {
           language="tsx"
           code={`import { LIGHT_THEME, DARK_THEME, useResolvedTheme } from 'react-native-ruler-date-picker';
 
-console.log(LIGHT_THEME.indicatorColor); // '#007AFF'
-console.log(DARK_THEME.indicatorColor);  // '#0A84FF'`}
+console.log(LIGHT_THEME.indicatorColor); // '#3B82F6'
+console.log(DARK_THEME.indicatorColor);  // '#60A5FA'`}
         />
       </section>
 

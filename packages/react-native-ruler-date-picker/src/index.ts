@@ -51,6 +51,8 @@ export {
   dateToDayOffset,
   dayOffsetToDate,
   computeDayRange,
+  clampOffset,
+  clampDateRangeOffsets,
   useResolvedTheme,
 } from './utils';
 export { DEFAULTS, DEFAULT_LENS_CONFIG, LIGHT_THEME, DARK_THEME, MS_PER_DAY } from './defaults';

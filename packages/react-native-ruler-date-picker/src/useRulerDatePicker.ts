@@ -4,7 +4,6 @@ import {
   useSharedValue,
   withDecay,
   withTiming,
-  useAnimatedReaction,
   runOnJS,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -17,16 +16,23 @@ import type {
 } from './types';
 import { DEFAULTS, MS_PER_DAY } from './defaults';
 import { resolveTickRules } from './presets';
-import { resolveTick } from './tickResolver';
+import {
+  computeTickWindowSize,
+  createTickWindowCache,
+  resolveCachedTickWindow,
+  type TickWindowCache,
+} from './tickWindowCache';
 import {
   formatDateString,
   normalizeDate,
   dateToDayOffset,
   dayOffsetToDate,
   computeDayRange,
+  clampOffset,
   useResolvedTheme,
 } from './utils';
 import { useHaptics } from './useHaptics';
+import { useRulerTickReaction } from './useRulerTickReaction';
 
 export interface UseRulerDatePickerReturn {
   // Animated values
@@ -112,21 +118,26 @@ export function useRulerDatePicker(
     [todayTime, minDate, maxDate]
   );
 
-  // ── Initial Date Calculation ──────────────────────────────────────────────
-  const initialDate = useMemo(() => {
-    return normalizeDate(value ?? defaultValue ?? new Date());
+  // ── Initial Date Calculation (clamped to [minOffset, maxOffset]) ──────────
+  const { initialDate, initialOffsetDays, wasClampedOnMount } = useMemo(() => {
+    const raw = normalizeDate(value ?? defaultValue ?? new Date());
+    const rawOffset = dateToDayOffset(raw, todayTime);
+    const clampedOffset = clampOffset(rawOffset, minOffset, maxOffset);
+    return {
+      initialDate:
+        clampedOffset === rawOffset ? raw : dayOffsetToDate(clampedOffset, todayTime),
+      initialOffsetDays: clampedOffset,
+      wasClampedOnMount: clampedOffset !== rawOffset,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const initialOffsetDays = useMemo(() => {
-    return dateToDayOffset(initialDate, todayTime);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const skipInitialMountTickRef = useRef(wasClampedOnMount);
 
   // ── Animated Values ───────────────────────────────────────────────────────
   const translateX = useSharedValue(-initialOffsetDays * tickSpacing);
   const contextX = useSharedValue(0);
-  const previousIndex = useSharedValue(-initialOffsetDays);
+  const previousIndex = useSharedValue(initialOffsetDays);
   const isFastMode = useSharedValue(false);
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -134,55 +145,88 @@ export function useRulerDatePicker(
   const [selectedDateStr, setSelectedDateStr] = useState<string>(
     formatDateString(initialDate)
   );
-  const [windowCenter, setWindowCenter] = useState<number>(-initialOffsetDays);
+  const [windowCenter, setWindowCenter] = useState<number>(initialOffsetDays);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const windowDimensions = useWindowDimensions();
   const width = props.width ?? windowDimensions.width;
 
-  const halfVisible = Math.ceil(width / 2 / tickSpacing);
-  const windowSize = halfVisible + bufferTicks;
+  const windowSize = computeTickWindowSize(width, tickSpacing, bufferTicks);
+  const selectedOffset = useMemo(
+    () => dateToDayOffset(selectedDate, todayTime),
+    [selectedDate, todayTime]
+  );
 
   // ── Visible Ticks Resolution ──────────────────────────────────────────────
-  const visibleTicks = useMemo(() => {
-    const resolved: ResolvedTick[] = [];
-    const start = Math.max(windowCenter - windowSize, minOffset);
-    const end = Math.min(windowCenter + windowSize, maxOffset);
+  const tickCacheRef = useRef<TickWindowCache | null>(null);
+  if (!tickCacheRef.current) {
+    tickCacheRef.current = createTickWindowCache();
+  }
 
-    for (let i = start; i <= end; i++) {
-      const d = dayOffsetToDate(i, todayTime);
-      const isToday = i === 0;
-      const isSelected = formatDateString(d) === selectedDateStr;
+  const visibleTicks = useMemo(
+    () =>
+      resolveCachedTickWindow({
+        cache: tickCacheRef.current!,
+        windowCenter,
+        windowSize,
+        minOffset,
+        maxOffset,
+        todayTime,
+        rules,
+        theme,
+        tickWidth,
+        isOffsetSelected: (offset) => offset === selectedOffset,
+      }),
+    [
+      windowCenter,
+      windowSize,
+      minOffset,
+      maxOffset,
+      todayTime,
+      selectedOffset,
+      rules,
+      theme,
+      tickWidth,
+    ]
+  );
 
-      resolved.push(
-        resolveTick(
-          {
-            date: d,
-            offset: i,
-            isToday,
-            isSelected,
-          },
-          rules,
-          theme,
-          tickWidth
-        )
-      );
+  const pendingEchoDatesRef = useRef<Array<{ dateStr: string; ts: number }>>([]);
+
+  const clearDebounceTimer = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
-    return resolved;
-  }, [
-    windowCenter,
-    windowSize,
-    minOffset,
-    maxOffset,
-    todayTime,
-    selectedDateStr,
-    rules,
-    theme,
-    tickWidth,
-  ]);
+  }, []);
+
+  useEffect(() => clearDebounceTimer, [clearDebounceTimer]);
+
+  const emitOnChange = useCallback(
+    (d: Date, dateStr: string) => {
+      if (!onChange) return;
+      const now = Date.now();
+      const queue = pendingEchoDatesRef.current.filter(
+        (entry) => now - entry.ts <= 1000
+      );
+      queue.push({ dateStr, ts: now });
+      if (queue.length > 8) {
+        queue.shift();
+      }
+      pendingEchoDatesRef.current = queue;
+      onChange(d, dateStr);
+    },
+    [onChange]
+  );
 
   // ── Tick Changed Callback ─────────────────────────────────────────────────
   const onTickChanged = useCallback(
     (index: number, enteringFastMode: boolean) => {
+      if (skipInitialMountTickRef.current) {
+        skipInitialMountTickRef.current = false;
+        if (index === initialOffsetDays) {
+          return;
+        }
+      }
+
       if (enteringFastMode) {
         startContinuousHaptic();
       } else {
@@ -203,17 +247,18 @@ export function useRulerDatePicker(
         return prev;
       });
 
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      clearDebounceTimer();
       debounceTimerRef.current = setTimeout(() => {
-        onChange?.(d, dateStr);
+        debounceTimerRef.current = null;
+        emitOnChange(d, dateStr);
       }, debounceMs);
     },
     [
       todayTime,
-      onChange,
+      emitOnChange,
+      clearDebounceTimer,
       debounceMs,
+      initialOffsetDays,
       startContinuousHaptic,
       stopContinuousHaptic,
       fireDiscreteHaptic,
@@ -223,6 +268,7 @@ export function useRulerDatePicker(
   // ── Animation Settled Callback ────────────────────────────────────────────
   const onAnimationSettled = useCallback(
     (index: number) => {
+      clearDebounceTimer();
       stopContinuousHaptic();
       fireDiscreteHaptic();
 
@@ -233,42 +279,42 @@ export function useRulerDatePicker(
       setSelectedDateStr(dateStr);
       setWindowCenter(index);
 
-      onChange?.(d, dateStr);
+      emitOnChange(d, dateStr);
     },
-    [todayTime, onChange, stopContinuousHaptic, fireDiscreteHaptic]
+    [
+      todayTime,
+      emitOnChange,
+      clearDebounceTimer,
+      stopContinuousHaptic,
+      fireDiscreteHaptic,
+    ]
   );
+
+  const onAnimationSettledRef = useRef(onAnimationSettled);
+  onAnimationSettledRef.current = onAnimationSettled;
+
+  const notifyAnimationSettled = useCallback((index: number) => {
+    onAnimationSettledRef.current(index);
+  }, []);
 
   // ── Animated Reaction ─────────────────────────────────────────────────────
-  useAnimatedReaction(
-    () => Math.round(-translateX.value / tickSpacing),
-    (index, prev) => {
-      if (index !== prev && index >= minOffset && index <= maxOffset) {
-        previousIndex.value = index;
-        const ticksSkipped = prev !== null ? Math.abs(index - prev) : 1;
-        const shouldBeFast = ticksSkipped > fastSwipeTickThreshold;
-
-        if (shouldBeFast && !isFastMode.value) {
-          isFastMode.value = true;
-          runOnJS(onTickChanged)(index, true);
-        } else if (!shouldBeFast && isFastMode.value) {
-          isFastMode.value = false;
-          runOnJS(onTickChanged)(index, false);
-        } else if (!shouldBeFast) {
-          runOnJS(onTickChanged)(index, false);
-        }
-        if (shouldBeFast && isFastMode.value) {
-          runOnJS(onTickChanged)(index, true);
-        }
-      }
-    },
-    [tickSpacing, minOffset, maxOffset, fastSwipeTickThreshold]
-  );
+  useRulerTickReaction({
+    translateX,
+    tickSpacing,
+    minOffset,
+    maxOffset,
+    fastSwipeTickThreshold,
+    previousIndex,
+    isFastMode,
+    onTickChanged,
+  });
 
   // ── Pan Gesture ───────────────────────────────────────────────────────────
   const panGesture = useMemo(() => {
     return Gesture.Pan()
       .onStart(() => {
         contextX.value = translateX.value;
+        runOnJS(clearDebounceTimer)();
       })
       .onUpdate((event) => {
         translateX.value = contextX.value + event.translationX;
@@ -297,7 +343,7 @@ export function useRulerDatePicker(
                   if (done) {
                     isFastMode.value = false;
                     const index = Math.round(-snappedX / tickSpacing);
-                    runOnJS(onAnimationSettled)(index);
+                    runOnJS(notifyAnimationSettled)(index);
                   }
                 }
               );
@@ -305,14 +351,23 @@ export function useRulerDatePicker(
           }
         );
       });
-  }, [contextX, translateX, minOffset, maxOffset, tickSpacing, onAnimationSettled, isFastMode]);
+  }, [
+    contextX,
+    translateX,
+    minOffset,
+    maxOffset,
+    tickSpacing,
+    clearDebounceTimer,
+    notifyAnimationSettled,
+    isFastMode,
+  ]);
 
   // ── Programmatic Control ──────────────────────────────────────────────────
   const scrollToDate = useCallback(
     (targetDate: Date | string, animated: boolean = true) => {
       const d = normalizeDate(targetDate);
       const offset = dateToDayOffset(d, todayTime);
-      const clampedOffset = Math.max(minOffset, Math.min(offset, maxOffset));
+      const clampedOffset = clampOffset(offset, minOffset, maxOffset);
       const targetX = -clampedOffset * tickSpacing;
 
       stopContinuousHaptic();
@@ -337,13 +392,53 @@ export function useRulerDatePicker(
     [scrollToDate, todayTime]
   );
 
+  // Notify parent on mount when initial value had to be clamped to [minDate, maxDate]
+  useEffect(() => {
+    if (wasClampedOnMount) {
+      emitOnChange(initialDate, formatDateString(initialDate));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-clamp selection and track position if minDate/maxDate bounds change after mount
+  const prevBoundsRef = useRef({ minOffset, maxOffset });
+  useEffect(() => {
+    const prev = prevBoundsRef.current;
+    if (prev.minOffset === minOffset && prev.maxOffset === maxOffset) {
+      return;
+    }
+    prevBoundsRef.current = { minOffset, maxOffset };
+
+    const currentOffset = dateToDayOffset(selectedDate, todayTime);
+    const clampedOffset = clampOffset(currentOffset, minOffset, maxOffset);
+    if (clampedOffset !== currentOffset) {
+      scrollToDate(dayOffsetToDate(clampedOffset, todayTime), true);
+    }
+  }, [minOffset, maxOffset, selectedDate, todayTime, scrollToDate]);
+
   // ── Sync with external controlled value ───────────────────────────────────
   const prevValuePropRef = useRef(value);
   useEffect(() => {
     if (value !== undefined && value !== prevValuePropRef.current) {
       prevValuePropRef.current = value;
       const target = normalizeDate(value);
-      if (formatDateString(target) !== formatDateString(selectedDate)) {
+      const targetStr = formatDateString(target);
+
+      const now = Date.now();
+      const queue = pendingEchoDatesRef.current;
+      let echoIdx = -1;
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].dateStr === targetStr && now - queue[i].ts <= 1000) {
+          echoIdx = i;
+          break;
+        }
+      }
+      if (echoIdx !== -1) {
+        queue.splice(0, echoIdx + 1);
+        return;
+      }
+
+      if (targetStr !== formatDateString(selectedDate)) {
         scrollToDate(target, true);
       }
     }

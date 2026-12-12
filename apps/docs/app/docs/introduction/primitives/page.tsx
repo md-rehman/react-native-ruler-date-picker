@@ -79,7 +79,7 @@ export default function PrimitivesPage() {
           Unlike naive implementations that render hundreds or thousands of DOM or native nodes, <code>react-native-ruler-date-picker</code> uses a <strong>windowed virtualization pipeline</strong>.
         </p>
         <p>
-          At any moment, only the ticks physically inside the viewport plus a configurable buffer (e.g. 5 ticks on each side) are calculated and mounted. As the user pans or coasts with Reanimated decay physics, tick coordinates are recycled, ensuring steady 60 FPS performance regardless of date range scale.
+          At any moment, only the ticks physically inside the viewport plus a windowed off-screen buffer (<code>DEFAULTS.bufferTicks = 36</code>) are calculated and mounted. As the user pans or coasts with Reanimated decay physics, tick coordinates are recycled, ensuring steady 60 FPS performance regardless of date range scale.
         </p>
       </section>
 

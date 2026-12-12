@@ -35,7 +35,7 @@ export default function RulerDateRangePickerApiPage() {
       name: 'onChange',
       type: '(payload: DateRangeChangePayload) => void',
       default: '-',
-      description: 'Callback fired on handle drag/snap with { startDate, endDate, dateRange, spanDays }.',
+      description: 'Callback fired on handle drag/snap with { start, end, startDate, endDate, startString, endString, spanDays }.',
       isExperimental: true,
     },
     {
@@ -56,13 +56,13 @@ export default function RulerDateRangePickerApiPage() {
       name: 'minDate',
       type: 'Date | string',
       default: 'Today - 365 days',
-      description: 'Earliest selectable date boundary across the entire ruler track.',
+      description: 'Earliest selectable boundary across the ruler track. Clamps initial/controlled ranges, setRange(), and dynamic bound updates (emitting onChange if clamped).',
     },
     {
       name: 'maxDate',
       type: 'Date | string',
       default: 'Today + 365 days',
-      description: 'Latest selectable date boundary across the entire ruler track.',
+      description: 'Latest selectable boundary across the ruler track. Clamps initial/controlled ranges, setRange(), and dynamic bound updates (emitting onChange if clamped).',
     },
     {
       name: 'locale',

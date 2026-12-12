@@ -4,6 +4,8 @@ import {
   dateToDayOffset,
   dayOffsetToDate,
   computeDayRange,
+  clampOffset,
+  clampDateRangeOffsets,
 } from '../utils';
 import { DEFAULT_DAY_RANGE } from '../defaults';
 
@@ -99,6 +101,38 @@ describe('RulerDatePicker Utils', () => {
       const { minOffset, maxOffset } = computeDayRange(todayTime, minDate, maxDate);
       expect(minOffset).toBe(-10);
       expect(maxOffset).toBe(20);
+    });
+  });
+
+  describe('clampOffset', () => {
+    it('clamps below minOffset and above maxOffset', () => {
+      expect(clampOffset(-15, -10, 10)).toBe(-10);
+      expect(clampOffset(25, -10, 10)).toBe(10);
+      expect(clampOffset(3, -10, 10)).toBe(3);
+    });
+  });
+
+  describe('clampDateRangeOffsets', () => {
+    it('clamps out-of-bounds range to [minOffset, maxOffset] while preserving minSpanDays', () => {
+      expect(clampDateRangeOffsets(-20, -12, -10, 10, 2)).toEqual({
+        startOffset: -10,
+        endOffset: -8,
+      });
+      expect(clampDateRangeOffsets(12, 20, -10, 10, 2)).toEqual({
+        startOffset: 8,
+        endOffset: 10,
+      });
+    });
+
+    it('orders inverted offsets and caps span when window is narrower than minSpanDays', () => {
+      expect(clampDateRangeOffsets(5, 1, -4, 4, 2)).toEqual({
+        startOffset: 1,
+        endOffset: 4,
+      });
+      expect(clampDateRangeOffsets(-5, 5, 0, 0, 3)).toEqual({
+        startOffset: 0,
+        endOffset: 0,
+      });
     });
   });
 });

@@ -14,11 +14,12 @@
     "react-native": "0.76.9",
     "react-native-gesture-handler": "~2.20.2",
     "react-native-reanimated": "~3.16.1",
-    "react-native-ruler-date-picker": "^0.2.1",
+    "react-native-ruler-date-picker": "workspace:*",
     "react-native-svg": "15.8.0",
     "react-native-web": "~0.19.13"
   },
   "devDependencies": {
+    "@babel/runtime": "^7.26.0",
     "@types/react": "~18.3.12",
     "typescript": "^5.3.3"
   },

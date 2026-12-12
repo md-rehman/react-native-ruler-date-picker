@@ -4,7 +4,6 @@ import {
   useSharedValue,
   withDecay,
   withTiming,
-  useAnimatedReaction,
   runOnJS,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -18,16 +17,24 @@ import type {
 } from './types';
 import { DEFAULTS, MS_PER_DAY } from './defaults';
 import { resolveTickRules } from './presets';
-import { resolveTick } from './tickResolver';
+import {
+  computeTickWindowSize,
+  createTickWindowCache,
+  resolveCachedTickWindow,
+  type TickWindowCache,
+} from './tickWindowCache';
 import {
   formatDateString,
   normalizeDate,
   dateToDayOffset,
   dayOffsetToDate,
   computeDayRange,
+  clampOffset,
+  clampDateRangeOffsets,
   useResolvedTheme,
 } from './utils';
 import { useHaptics } from './useHaptics';
+import { useRulerTickReaction } from './useRulerTickReaction';
 
 /**
  * Return interface for the `useRulerDateRangePicker` headless hook.
@@ -120,22 +127,51 @@ export function useRulerDateRangePicker(
     [todayTime, minDate, maxDate]
   );
 
-  // ── Initial Dates ─────────────────────────────────────────────────────────
-  const initialStartDate = useMemo(() => {
-    if (value?.start) return normalizeDate(value.start);
-    if (defaultValue?.start) return normalizeDate(defaultValue.start);
-    return new Date(todayTime);
+  // ── Initial Dates (clamped to [minOffset, maxOffset]) ─────────────────────
+  const {
+    initialStartDate,
+    initialEndDate,
+    initialActiveOffset,
+    wasClampedOnMount,
+  } = useMemo(() => {
+    const rawStart = value?.start
+      ? normalizeDate(value.start)
+      : defaultValue?.start
+        ? normalizeDate(defaultValue.start)
+        : new Date(todayTime);
+    const rawEnd = value?.end
+      ? normalizeDate(value.end)
+      : defaultValue?.end
+        ? normalizeDate(defaultValue.end)
+        : dayOffsetToDate(7, todayTime);
+
+    const rawStartOffset = dateToDayOffset(rawStart, todayTime);
+    const rawEndOffset = dateToDayOffset(rawEnd, todayTime);
+    const clamped = clampDateRangeOffsets(
+      rawStartOffset,
+      rawEndOffset,
+      minOffset,
+      maxOffset,
+      minSpanDays
+    );
+
+    return {
+      initialStartDate:
+        clamped.startOffset === rawStartOffset
+          ? rawStart
+          : dayOffsetToDate(clamped.startOffset, todayTime),
+      initialEndDate:
+        clamped.endOffset === rawEndOffset
+          ? rawEnd
+          : dayOffsetToDate(clamped.endOffset, todayTime),
+      initialActiveOffset: clamped.startOffset,
+      wasClampedOnMount:
+        clamped.startOffset !== rawStartOffset || clamped.endOffset !== rawEndOffset,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const initialEndDate = useMemo(() => {
-    if (value?.end) return normalizeDate(value.end);
-    if (defaultValue?.end) return normalizeDate(defaultValue.end);
-    const end = new Date(todayTime);
-    end.setDate(end.getDate() + 7);
-    return end;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const skipInitialMountTickRef = useRef(wasClampedOnMount);
 
   const [activeHandle, setActiveHandle] = useState<'start' | 'end'>('start');
   const [startDate, setStartDate] = useState<Date>(initialStartDate);
@@ -150,67 +186,80 @@ export function useRulerDateRangePicker(
     [endDate, todayTime]
   );
 
-  const activeOffset = activeHandle === 'start' ? startOffset : endOffset;
-
   // ── Shared Values ─────────────────────────────────────────────────────────
-  const translateX = useSharedValue(-activeOffset * tickSpacing);
+  const translateX = useSharedValue(-initialActiveOffset * tickSpacing);
   const contextX = useSharedValue(0);
-  const previousIndex = useSharedValue(-activeOffset);
+  const previousIndex = useSharedValue(initialActiveOffset);
   const isFastMode = useSharedValue(false);
 
-  const [windowCenter, setWindowCenter] = useState<number>(-activeOffset);
+  const [windowCenter, setWindowCenter] = useState<number>(initialActiveOffset);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingEchoRangesRef = useRef<Array<{ key: string; ts: number }>>([]);
+
+  const clearDebounceTimer = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearDebounceTimer, [clearDebounceTimer]);
 
   const windowDimensions = useWindowDimensions();
   const width = props.width ?? windowDimensions.width;
 
-  const halfVisible = Math.ceil(width / 2 / tickSpacing);
-  const windowSize = halfVisible + bufferTicks;
+  const windowSize = computeTickWindowSize(width, tickSpacing, bufferTicks);
 
   // ── Visible Ticks Resolution ──────────────────────────────────────────────
-  const visibleTicks = useMemo(() => {
-    const resolved: ResolvedTick[] = [];
-    const start = Math.max(windowCenter - windowSize, minOffset);
-    const end = Math.min(windowCenter + windowSize, maxOffset);
+  const tickCacheRef = useRef<TickWindowCache | null>(null);
+  if (!tickCacheRef.current) {
+    tickCacheRef.current = createTickWindowCache();
+  }
 
-    for (let i = start; i <= end; i++) {
-      const d = dayOffsetToDate(i, todayTime);
-      const isToday = i === 0;
-      const isSelected = i === startOffset || i === endOffset;
-      const isInRange = i >= startOffset && i <= endOffset;
-
-      resolved.push(
-        resolveTick(
-          {
-            date: d,
-            offset: i,
-            isToday,
-            isSelected,
-            isInRange,
-          },
-          rules,
-          theme,
-          tickWidth
-        )
-      );
-    }
-    return resolved;
-  }, [
-    windowCenter,
-    windowSize,
-    minOffset,
-    maxOffset,
-    todayTime,
-    startOffset,
-    endOffset,
-    rules,
-    theme,
-    tickWidth,
-  ]);
+  const visibleTicks = useMemo(
+    () =>
+      resolveCachedTickWindow({
+        cache: tickCacheRef.current!,
+        windowCenter,
+        windowSize,
+        minOffset,
+        maxOffset,
+        todayTime,
+        rules,
+        theme,
+        tickWidth,
+        isOffsetSelected: (offset) => offset === startOffset || offset === endOffset,
+        isOffsetInRange: (offset) => offset >= startOffset && offset <= endOffset,
+      }),
+    [
+      windowCenter,
+      windowSize,
+      minOffset,
+      maxOffset,
+      todayTime,
+      startOffset,
+      endOffset,
+      rules,
+      theme,
+      tickWidth,
+    ]
+  );
 
   // ── Notify Change ─────────────────────────────────────────────────────────
   const emitChange = useCallback(
     (newStart: Date, newEnd: Date) => {
+      const startString = formatDateString(newStart);
+      const endString = formatDateString(newEnd);
+      const now = Date.now();
+      const queue = pendingEchoRangesRef.current.filter(
+        (entry) => now - entry.ts <= 1000
+      );
+      queue.push({ key: `${startString}:${endString}`, ts: now });
+      if (queue.length > 8) {
+        queue.shift();
+      }
+      pendingEchoRangesRef.current = queue;
+
       const spanDays = Math.round(
         (newEnd.getTime() - newStart.getTime()) / (1000 * 60 * 60 * 24)
       );
@@ -219,8 +268,8 @@ export function useRulerDateRangePicker(
         end: newEnd,
         startDate: newStart,
         endDate: newEnd,
-        startString: formatDateString(newStart),
-        endString: formatDateString(newEnd),
+        startString,
+        endString,
         spanDays,
       };
       onChange?.(payload);
@@ -231,6 +280,13 @@ export function useRulerDateRangePicker(
   // ── Tick Changed Callback ─────────────────────────────────────────────────
   const onTickChanged = useCallback(
     (index: number, enteringFastMode: boolean) => {
+      if (skipInitialMountTickRef.current) {
+        skipInitialMountTickRef.current = false;
+        if (index === initialActiveOffset) {
+          return;
+        }
+      }
+
       if (enteringFastMode) {
         startContinuousHaptic();
       } else {
@@ -245,10 +301,17 @@ export function useRulerDateRangePicker(
         return prev;
       });
 
-      const targetDate = dayOffsetToDate(index, todayTime);
+      const effectiveMinSpan = Math.min(
+        Math.max(0, minSpanDays),
+        Math.max(0, maxOffset - minOffset)
+      );
 
       if (activeHandle === 'start') {
-        const clampedIndex = Math.min(index, endOffset - minSpanDays);
+        const clampedIndex = clampOffset(
+          Math.min(index, endOffset - effectiveMinSpan),
+          minOffset,
+          maxOffset
+        );
         const validStart = dayOffsetToDate(clampedIndex, todayTime);
         setStartDate(validStart);
 
@@ -257,7 +320,11 @@ export function useRulerDateRangePicker(
           emitChange(validStart, endDate);
         }, debounceMs);
       } else {
-        const clampedIndex = Math.max(index, startOffset + minSpanDays);
+        const clampedIndex = clampOffset(
+          Math.max(index, startOffset + effectiveMinSpan),
+          minOffset,
+          maxOffset
+        );
         const validEnd = dayOffsetToDate(clampedIndex, todayTime);
         setEndDate(validEnd);
 
@@ -271,7 +338,10 @@ export function useRulerDateRangePicker(
       activeHandle,
       endOffset,
       startOffset,
+      minOffset,
+      maxOffset,
       minSpanDays,
+      initialActiveOffset,
       todayTime,
       endDate,
       startDate,
@@ -286,26 +356,44 @@ export function useRulerDateRangePicker(
   // ── Animation Settled Callback ────────────────────────────────────────────
   const onAnimationSettled = useCallback(
     (index: number) => {
+      clearDebounceTimer();
       stopContinuousHaptic();
       fireDiscreteHaptic();
-      setWindowCenter(index);
+
+      const effectiveMinSpan = Math.min(
+        Math.max(0, minSpanDays),
+        Math.max(0, maxOffset - minOffset)
+      );
 
       if (activeHandle === 'start') {
-        const clampedIndex = Math.min(index, endOffset - minSpanDays);
+        const clampedIndex = clampOffset(
+          Math.min(index, endOffset - effectiveMinSpan),
+          minOffset,
+          maxOffset
+        );
+        setWindowCenter(clampedIndex);
         const validStart = dayOffsetToDate(clampedIndex, todayTime);
         setStartDate(validStart);
         emitChange(validStart, endDate);
       } else {
-        const clampedIndex = Math.max(index, startOffset + minSpanDays);
+        const clampedIndex = clampOffset(
+          Math.max(index, startOffset + effectiveMinSpan),
+          minOffset,
+          maxOffset
+        );
+        setWindowCenter(clampedIndex);
         const validEnd = dayOffsetToDate(clampedIndex, todayTime);
         setEndDate(validEnd);
         emitChange(startDate, validEnd);
       }
     },
     [
+      clearDebounceTimer,
       activeHandle,
       endOffset,
       startOffset,
+      minOffset,
+      maxOffset,
       minSpanDays,
       todayTime,
       endDate,
@@ -317,30 +405,23 @@ export function useRulerDateRangePicker(
   );
 
   // ── Animated Reaction ─────────────────────────────────────────────────────
-  useAnimatedReaction(
-    () => Math.round(-translateX.value / tickSpacing),
-    (index, prev) => {
-      if (index !== prev && index >= minOffset && index <= maxOffset) {
-        previousIndex.value = index;
-        const ticksSkipped = prev !== null ? Math.abs(index - prev) : 1;
-        const shouldBeFast = ticksSkipped > fastSwipeTickThreshold;
+  useRulerTickReaction({
+    translateX,
+    tickSpacing,
+    minOffset,
+    maxOffset,
+    fastSwipeTickThreshold,
+    previousIndex,
+    isFastMode,
+    onTickChanged,
+  });
 
-        if (shouldBeFast && !isFastMode.value) {
-          isFastMode.value = true;
-          runOnJS(onTickChanged)(index, true);
-        } else if (!shouldBeFast && isFastMode.value) {
-          isFastMode.value = false;
-          runOnJS(onTickChanged)(index, false);
-        } else if (!shouldBeFast) {
-          runOnJS(onTickChanged)(index, false);
-        }
-        if (shouldBeFast && isFastMode.value) {
-          runOnJS(onTickChanged)(index, true);
-        }
-      }
-    },
-    [tickSpacing, minOffset, maxOffset, fastSwipeTickThreshold]
-  );
+  const onAnimationSettledRef = useRef(onAnimationSettled);
+  onAnimationSettledRef.current = onAnimationSettled;
+
+  const notifyAnimationSettled = useCallback((index: number) => {
+    onAnimationSettledRef.current(index);
+  }, []);
 
   // ── Pan Gesture ───────────────────────────────────────────────────────────
   const panGesture = useMemo(() => {
@@ -375,7 +456,7 @@ export function useRulerDateRangePicker(
                   if (done) {
                     isFastMode.value = false;
                     const index = Math.round(-snappedX / tickSpacing);
-                    runOnJS(onAnimationSettled)(index);
+                    runOnJS(notifyAnimationSettled)(index);
                   }
                 }
               );
@@ -383,16 +464,27 @@ export function useRulerDateRangePicker(
           }
         );
       });
-  }, [contextX, translateX, minOffset, maxOffset, tickSpacing, onAnimationSettled, isFastMode]);
+  }, [
+    contextX,
+    translateX,
+    minOffset,
+    maxOffset,
+    tickSpacing,
+    notifyAnimationSettled,
+    isFastMode,
+  ]);
 
-  // ── Switch Active Handle ──────────────────────────────────────────────────
+  // ── Switch Active Handle & Clamped Range Application ─────────────────────
   const scrollToHandle = useCallback(
     (handle: 'start' | 'end', animated: boolean = true) => {
       setActiveHandle(handle);
-      const targetOffset = handle === 'start' ? startOffset : endOffset;
+      const rawTargetOffset = handle === 'start' ? startOffset : endOffset;
+      const targetOffset = clampOffset(rawTargetOffset, minOffset, maxOffset);
       const targetX = -targetOffset * tickSpacing;
 
       stopContinuousHaptic();
+      clearDebounceTimer();
+      previousIndex.value = targetOffset;
       if (animated) {
         translateX.value = withTiming(targetX, { duration: 250 }, (done) => {
           if (done) {
@@ -404,19 +496,115 @@ export function useRulerDateRangePicker(
         setWindowCenter(targetOffset);
       }
     },
-    [startOffset, endOffset, tickSpacing, translateX, stopContinuousHaptic]
+    [
+      startOffset,
+      endOffset,
+      minOffset,
+      maxOffset,
+      tickSpacing,
+      translateX,
+      previousIndex,
+      stopContinuousHaptic,
+      clearDebounceTimer,
+    ]
+  );
+
+  const applyClampedRange = useCallback(
+    (
+      rawStartOffset: number,
+      rawEndOffset: number,
+      options: { animated?: boolean; forceNotify?: boolean } = {}
+    ) => {
+      const { animated = true, forceNotify = false } = options;
+      const clamped = clampDateRangeOffsets(
+        rawStartOffset,
+        rawEndOffset,
+        minOffset,
+        maxOffset,
+        minSpanDays
+      );
+      const nextStart = dayOffsetToDate(clamped.startOffset, todayTime);
+      const nextEnd = dayOffsetToDate(clamped.endOffset, todayTime);
+      const wasClamped =
+        clamped.startOffset !== rawStartOffset || clamped.endOffset !== rawEndOffset;
+
+      setStartDate(nextStart);
+      setEndDate(nextEnd);
+
+      const nextActiveOffset =
+        activeHandle === 'start' ? clamped.startOffset : clamped.endOffset;
+      const targetX = -nextActiveOffset * tickSpacing;
+
+      stopContinuousHaptic();
+      clearDebounceTimer();
+      previousIndex.value = nextActiveOffset;
+      if (animated) {
+        translateX.value = withTiming(targetX, { duration: 250 }, (done) => {
+          if (done) {
+            runOnJS(setWindowCenter)(nextActiveOffset);
+          }
+        });
+      } else {
+        translateX.value = targetX;
+        setWindowCenter(nextActiveOffset);
+      }
+
+      if (forceNotify || wasClamped) {
+        emitChange(nextStart, nextEnd);
+      }
+    },
+    [
+      minOffset,
+      maxOffset,
+      minSpanDays,
+      todayTime,
+      activeHandle,
+      tickSpacing,
+      stopContinuousHaptic,
+      clearDebounceTimer,
+      previousIndex,
+      translateX,
+      emitChange,
+    ]
   );
 
   const setRange = useCallback(
     (startInput: Date | string, endInput: Date | string) => {
-      const s = normalizeDate(startInput);
-      const e = normalizeDate(endInput);
-      setStartDate(s);
-      setEndDate(e);
-      emitChange(s, e);
+      const sOffset = dateToDayOffset(normalizeDate(startInput), todayTime);
+      const eOffset = dateToDayOffset(normalizeDate(endInput), todayTime);
+      applyClampedRange(sOffset, eOffset, { animated: true, forceNotify: true });
     },
-    [emitChange]
+    [todayTime, applyClampedRange]
   );
+
+  // Notify parent on mount if initial range had to be clamped to [minDate, maxDate]
+  useEffect(() => {
+    if (wasClampedOnMount) {
+      emitChange(initialStartDate, initialEndDate);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-clamp range and active scroll position if minDate/maxDate bounds change after mount
+  const prevBoundsRef = useRef({ minOffset, maxOffset });
+  useEffect(() => {
+    const prev = prevBoundsRef.current;
+    if (prev.minOffset === minOffset && prev.maxOffset === maxOffset) {
+      return;
+    }
+    prevBoundsRef.current = { minOffset, maxOffset };
+
+    const clamped = clampDateRangeOffsets(
+      startOffset,
+      endOffset,
+      minOffset,
+      maxOffset,
+      minSpanDays
+    );
+    if (clamped.startOffset !== startOffset || clamped.endOffset !== endOffset) {
+      applyClampedRange(startOffset, endOffset, { animated: true, forceNotify: true });
+    }
+  }, [minOffset, maxOffset, startOffset, endOffset, minSpanDays, applyClampedRange]);
 
   // Sync external controlled range
   const prevRangePropRef = useRef(value);
@@ -430,15 +618,52 @@ export function useRulerDateRangePicker(
       prevRangePropRef.current = value;
       const s = normalizeDate(value.start);
       const e = normalizeDate(value.end);
+      const key = `${formatDateString(s)}:${formatDateString(e)}`;
+
+      const now = Date.now();
+      const queue = pendingEchoRangesRef.current;
+      let echoIdx = -1;
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].key === key && now - queue[i].ts <= 1000) {
+          echoIdx = i;
+          break;
+        }
+      }
+      if (echoIdx !== -1) {
+        queue.splice(0, echoIdx + 1);
+        return;
+      }
+
+      const sOffset = dateToDayOffset(s, todayTime);
+      const eOffset = dateToDayOffset(e, todayTime);
+      const clamped = clampDateRangeOffsets(
+        sOffset,
+        eOffset,
+        minOffset,
+        maxOffset,
+        minSpanDays
+      );
+      const wasClamped =
+        clamped.startOffset !== sOffset || clamped.endOffset !== eOffset;
+
       if (
-        formatDateString(s) !== formatDateString(startDate) ||
-        formatDateString(e) !== formatDateString(endDate)
+        clamped.startOffset !== startOffset ||
+        clamped.endOffset !== endOffset ||
+        wasClamped
       ) {
-        setStartDate(s);
-        setEndDate(e);
+        applyClampedRange(sOffset, eOffset, { animated: true, forceNotify: wasClamped });
       }
     }
-  }, [value, startDate, endDate]);
+  }, [
+    value,
+    todayTime,
+    minOffset,
+    maxOffset,
+    minSpanDays,
+    startOffset,
+    endOffset,
+    applyClampedRange,
+  ]);
 
   const spanDays = Math.max(0, endOffset - startOffset);
 

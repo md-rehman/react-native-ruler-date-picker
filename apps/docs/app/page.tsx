@@ -5,6 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import TopBar from './components/TopBar/TopBar';
 import Footer from './components/Footer/Footer';
+import FeedbackWidget from './components/FeedbackWidget/FeedbackWidget';
 import { highlightCode } from '../utils/highlightCode';
 import styles from './page.module.css';
 
@@ -99,16 +100,19 @@ export default function CustomRulerLayout() {
   );
 }`,
   range: `import React, { useState } from 'react';
-import { RulerRange } from 'react-native-ruler-date-picker';
+import { RulerRange, DateRange } from 'react-native-ruler-date-picker';
 
 export default function VacationRangePicker() {
-  const [range, setRange] = useState({
-    startDate: new Date('2026-07-01'),
-    endDate: new Date('2026-07-15'),
+  const [range, setRange] = useState<DateRange>({
+    start: new Date(),
+    end: new Date(Date.now() + 7 * 86400000),
   });
 
   return (
-    <RulerRange.Root value={range} onChange={setRange}>
+    <RulerRange.Root
+      value={range}
+      onChange={({ start, end }) => setRange({ start, end })}
+    >
       <RulerRange.Header />
       <RulerRange.Track>
         <RulerRange.Highlight color="rgba(56, 189, 248, 0.25)" />
@@ -238,7 +242,7 @@ export default function HomePage() {
               <div className={styles.featureIconWrapper}>🪟</div>
               <h3 className={styles.featureTitle}>Windowed Virtualized Rendering</h3>
               <p className={styles.featureDesc}>
-                Only renders visible graduations plus a configurable buffer (`bufferTicks`), ensuring constant 60 FPS performance and zero memory bloat across infinite dates.
+                Only renders visible graduations plus a windowed off-screen buffer, ensuring constant 60 FPS performance and zero memory bloat across infinite dates.
               </p>
             </div>
 
@@ -395,6 +399,7 @@ export default function HomePage() {
       </main>
 
       <Footer />
+      <FeedbackWidget />
     </div>
   );
 }

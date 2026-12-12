@@ -45,7 +45,7 @@ export default function HapticsPage() {
           <div style={{ padding: 20, borderRadius: 'var(--radius-lg)', background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
             <h4 style={{ margin: '0 0 8px 0', color: '#10b981' }}>2. Rapid Buzz Mode (Fast Fling)</h4>
             <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>
-              When velocity exceeds <code>speedThreshold</code> (default 800 px/s), haptics are intelligently throttled to a smooth, mechanical hum (every 40ms) until deceleration completes.
+              When scroll speed exceeds <code>fastSwipeTickThreshold</code> (default <code>1</code> tick/frame), haptics switch to a smooth continuous pulse every <code>continuousHapticIntervalMs</code> (default <code>20ms</code> on iOS) until deceleration settles.
             </p>
           </div>
         </div>
@@ -84,16 +84,15 @@ export default function CustomHaptics() {
   const [date, setDate] = useState(new Date());
 
   return (
-    <RulerDatePicker
-      value={date}
-      onChange={setDate}
-      haptics={{
-        enabled: true,
-        type: 'medium',        // 'light' | 'medium' | 'heavy' | 'selection'
-        speedThreshold: 900,   // Velocity in px/s to trigger rapid buzz
-        throttleMs: 35,        // Minimum ms between buzz pulses
-      }}
-    />
+      <RulerDatePicker
+        value={date}
+        onChange={setDate}
+        haptics={{
+          enabled: true,
+          fastSwipeTickThreshold: 2,     // Ticks/frame threshold for continuous mode
+          continuousHapticIntervalMs: 25, // Pulse interval in ms during fast fling
+        }}
+      />
   );
 }`}
         />
@@ -108,31 +107,25 @@ export default function CustomHaptics() {
               name: 'enabled',
               type: 'boolean',
               default: 'true',
-              description: 'Globally toggle haptic vibrations on or off.',
+              description: 'Whether tactile haptic vibrations are enabled.',
             },
             {
-              name: 'type',
-              type: "'light' | 'medium' | 'heavy' | 'selection'",
-              default: "'light'",
-              description: 'The intensity profile for discrete tick boundary crossings.',
-            },
-            {
-              name: 'speedThreshold',
-              type: 'number',
-              default: '800',
-              description: 'Velocity in pixels/second above which rapid buzz throttling activates.',
-            },
-            {
-              name: 'throttleMs',
-              type: 'number',
-              default: '40',
-              description: 'Minimum delay in milliseconds between consecutive buzz vibrations during high-speed inertia.',
-            },
-            {
-              name: 'customHapticTrigger',
-              type: "(mode: 'step' | 'fast') => void",
+              name: 'onTrigger',
+              type: "(mode: 'tick' | 'continuous') => void",
               default: '-',
               description: 'Custom haptic handler callback for bare React Native or non-Expo custom vibration libraries.',
+            },
+            {
+              name: 'fastSwipeTickThreshold',
+              type: 'number',
+              default: '1',
+              description: 'Speed threshold (ticks/frame) to switch from discrete tick clicks to continuous buzz mode.',
+            },
+            {
+              name: 'continuousHapticIntervalMs',
+              type: 'number',
+              default: '20',
+              description: 'Pulse interval in milliseconds during continuous haptic mode.',
             },
           ]}
         />
@@ -141,7 +134,7 @@ export default function CustomHaptics() {
       <section style={{ marginBottom: 40 }}>
         <h2>5. Custom Vibration Engine (Bare React Native)</h2>
         <p>
-          If you are not using Expo and have your own native vibration library (e.g. <code>react-native-haptic-feedback</code>), pass <code>customHapticTrigger</code>:
+          If you are not using Expo and have your own native vibration library (e.g. <code>react-native-haptic-feedback</code>), pass <code>onTrigger</code>:
         </p>
 
         <CodeBlock
@@ -153,8 +146,8 @@ export default function CustomHaptics() {
   value={date}
   onChange={setDate}
   haptics={{
-    customHapticTrigger: (mode) => {
-      if (mode === 'step') {
+    onTrigger: (mode) => {
+      if (mode === 'tick') {
         ReactNativeHapticFeedback.trigger('impactLight');
       } else {
         ReactNativeHapticFeedback.trigger('keyboardTap');

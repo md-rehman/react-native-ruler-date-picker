@@ -22,8 +22,8 @@ export default function RulerDatePickerLensPage() {
   onChange={setSelectedDate}
   lensEffect={{
     magnification: 1.6,
-    focusRadius: 75,
-    falloffExponent: 2.2,
+    radius: 60,
+    scaleTicks: true,
   }}
   tickSpacing={24}
   rulerHeight={70}
@@ -90,32 +90,20 @@ export default function RulerDatePickerLensPage() {
             {
               name: 'magnification',
               type: 'number',
-              default: '1.5',
-              description: 'Maximum scale multiplier applied to the tick directly under the center needle.',
+              default: '1.6',
+              description: 'Spacing magnification factor at the center needle (e.g. 1.6 means 60% wider spacing at the needle).',
             },
             {
-              name: 'focusRadius',
+              name: 'radius',
               type: 'number',
               default: '60',
-              description: 'Distance in pixels from the center needle within which magnification occurs.',
+              description: 'Radius in pixels around the center needle over which magnification smoothly transitions back to standard linear spacing.',
             },
             {
-              name: 'falloffExponent',
-              type: 'number',
-              default: '2.0',
-              description: 'Steepness exponent of the distortion curve (higher values create a tighter, more concentrated lens).',
-            },
-            {
-              name: 'minScale',
-              type: 'number',
-              default: '0.6',
-              description: 'Minimum scale applied to distant peripheral graduation marks.',
-            },
-            {
-              name: 'maxScale',
-              type: 'number',
-              default: '1.8',
-              description: 'Absolute upper clamp on tick scale magnification.',
+              name: 'scaleTicks',
+              type: 'boolean',
+              default: 'true',
+              description: 'Whether to subtly scale tick bar height and label prominence near the center.',
             },
           ]}
         />

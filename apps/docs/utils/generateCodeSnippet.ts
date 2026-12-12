@@ -20,6 +20,17 @@ export function generateCodeSnippet({
 
   const propLines: string[] = [];
 
+  const formatBoundProp = (val: unknown): string | null => {
+    if (!val) return null;
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      const d = String(val.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return String(val);
+  };
+
   // Helper to serialize ticks
   const formatTicksProp = (ticks: any): string | null => {
     if (!ticks) return null;
@@ -61,11 +72,13 @@ export function generateCodeSnippet({
     if (cleanProps.maxSpanDays !== undefined) {
       propLines.push(`      maxSpanDays={${cleanProps.maxSpanDays}}`);
     }
-    if (cleanProps.minDate) {
-      propLines.push(`      minDate="${cleanProps.minDate}"`);
+    const minDateStr = formatBoundProp(cleanProps.minDate);
+    if (minDateStr) {
+      propLines.push(`      minDate="${minDateStr}"`);
     }
-    if (cleanProps.maxDate) {
-      propLines.push(`      maxDate="${cleanProps.maxDate}"`);
+    const maxDateStr = formatBoundProp(cleanProps.maxDate);
+    if (maxDateStr) {
+      propLines.push(`      maxDate="${maxDateStr}"`);
     }
     if (cleanProps.locale) {
       propLines.push(`      locale="${cleanProps.locale}"`);
@@ -105,6 +118,9 @@ export function generateCodeSnippet({
 
     if (cleanProps.haptics === false) {
       propLines.push('      haptics={false}');
+    }
+    if (cleanProps.debounceMs !== undefined && cleanProps.debounceMs !== 100) {
+      propLines.push(`      debounceMs={${cleanProps.debounceMs}}`);
     }
 
     const jsxSnippet = [
@@ -418,11 +434,13 @@ const styles = StyleSheet.create({
   propLines.push('      value={selectedDate}');
   propLines.push('      onChange={(date) => setSelectedDate(date)}');
 
-  if (cleanProps.minDate) {
-    propLines.push(`      minDate="${cleanProps.minDate}"`);
+  const minDateStr = formatBoundProp(cleanProps.minDate);
+  if (minDateStr) {
+    propLines.push(`      minDate="${minDateStr}"`);
   }
-  if (cleanProps.maxDate) {
-    propLines.push(`      maxDate="${cleanProps.maxDate}"`);
+  const maxDateStr = formatBoundProp(cleanProps.maxDate);
+  if (maxDateStr) {
+    propLines.push(`      maxDate="${maxDateStr}"`);
   }
   if (cleanProps.locale) {
     propLines.push(`      locale="${cleanProps.locale}"`);
@@ -488,6 +506,9 @@ const styles = StyleSheet.create({
 
   if (cleanProps.haptics === false || cleanProps.enableHaptics === false) {
     propLines.push(`      haptics={false}`);
+  }
+  if (cleanProps.debounceMs !== undefined && cleanProps.debounceMs !== 100) {
+    propLines.push(`      debounceMs={${cleanProps.debounceMs}}`);
   }
 
   if (cleanProps.accessibilityLabel) {
