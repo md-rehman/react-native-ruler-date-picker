@@ -65,17 +65,17 @@ export default function UtilityHooksPage() {
           code={`import { useHaptics } from 'react-native-ruler-date-picker';
 
 export function MyCustomWheel() {
-  const { triggerStepHaptic, triggerFastHaptic } = useHaptics({
-    enabled: true,
-    speedThreshold: 800,
-    throttleMs: 40,
+  const { fireDiscreteHaptic, startContinuousHaptic, stopContinuousHaptic } = useHaptics({
+    enableHaptics: true,
+    continuousHapticIntervalMs: 20,
   });
 
-  const onIndexChange = (velocity: number) => {
-    if (Math.abs(velocity) > 800) {
-      triggerFastHaptic();
+  const onTicksCrossed = (ticksDelta: number) => {
+    if (ticksDelta >= 1) {
+      startContinuousHaptic();
     } else {
-      triggerStepHaptic();
+      stopContinuousHaptic();
+      fireDiscreteHaptic();
     }
   };
 }`}
@@ -102,8 +102,9 @@ export function MyCustomWheel() {
 } from 'react-native-ruler-date-picker';
 
 const today = normalizeDate();
-const dateStr = formatDateString(today); // e.g. "2026-10-22"
-const offset = dateToDayOffset('2026-10-25', today.getTime()); // +3 days`}
+const dateStr = formatDateString(today); // "YYYY-MM-DD"
+const target = dayOffsetToDate(3, today.getTime());
+const offset = dateToDayOffset(target, today.getTime()); // +3 days`}
         />
       </section>
 

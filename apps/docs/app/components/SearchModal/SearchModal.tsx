@@ -114,7 +114,7 @@ const STATIC_SEARCH_ITEMS: SearchItem[] = [
     desc: 'DateRange types, minSpanDays, maxSpanDays & range props table (Experimental)',
     category: 'Section',
     href: '/docs/ruler-date-range-picker/api',
-    keywords: ['range', 'api', 'props', 'types', 'dateRange', 'experimental']
+    keywords: ['range', 'api', 'props', 'types', 'DateRange', 'experimental']
   },
 
   // Headless Hooks
@@ -124,7 +124,7 @@ const STATIC_SEARCH_ITEMS: SearchItem[] = [
     desc: 'Headless single-date physics, Reanimated 3 decay, snapping & windowing',
     category: 'Component',
     href: '/docs/hooks/use-ruler-date-picker',
-    keywords: ['hook', 'headless', 'decay', 'reanimated', 'snapping', 'scrollX']
+    keywords: ['hook', 'headless', 'decay', 'reanimated', 'snapping', 'translateX']
   },
   {
     id: 'hook-use-ruler-date-range-picker',

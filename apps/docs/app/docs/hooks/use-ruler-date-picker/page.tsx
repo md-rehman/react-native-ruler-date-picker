@@ -106,9 +106,9 @@ export function CustomRuler() {
         <PropsTable
           data={[
             {
-              name: 'value',
+              name: 'value / defaultValue',
               type: 'Date | string',
-              description: 'Controlled date value.',
+              description: 'Controlled or initial selected date.',
             },
             {
               name: 'onChange',
@@ -121,22 +121,46 @@ export function CustomRuler() {
               description: 'Optional date boundary clamps.',
             },
             {
+              name: 'ticks',
+              type: "'calendar' | 'metric' | 'minimal' | TickRule[]",
+              default: "'calendar'",
+              description: 'Graduation rule preset or custom TickRule array.',
+            },
+            {
               name: 'tickSpacing',
               type: 'number',
               default: '24',
               description: 'Pixel distance between adjacent day graduations.',
             },
             {
-              name: 'bufferTicks',
+              name: 'tickWidth',
               type: 'number',
-              default: '5',
-              description: 'Extra ticks rendered outside viewport edges to prevent blank flashes during high-speed inertia.',
+              default: '3',
+              description: 'Base width of tick bars in pixels.',
+            },
+            {
+              name: 'width / rulerHeight',
+              type: 'number',
+              default: 'Window width / 60',
+              description: 'Viewport width and track height in pixels.',
+            },
+            {
+              name: 'theme',
+              type: 'RulerTheme',
+              default: 'auto (system)',
+              description: 'Theme token overrides.',
             },
             {
               name: 'haptics',
               type: 'boolean | HapticConfig',
               default: 'true',
               description: 'Haptic feedback configuration.',
+            },
+            {
+              name: 'debounceMs',
+              type: 'number',
+              default: '100',
+              description: 'Debounce duration in ms for onChange during continuous scrolling.',
             },
           ]}
         />
@@ -148,14 +172,9 @@ export function CustomRuler() {
         <PropsTable
           data={[
             {
-              name: 'scrollX',
+              name: 'translateX',
               type: 'SharedValue<number>',
               description: 'Continuous Reanimated 3 horizontal pixel translation value.',
-            },
-            {
-              name: 'activeIndex',
-              type: 'SharedValue<number>',
-              description: 'Current day index relative to reference date.',
             },
             {
               name: 'panGesture',
@@ -163,24 +182,49 @@ export function CustomRuler() {
               description: 'Configured Gesture Handler with decay velocity physics and snap interpolation.',
             },
             {
+              name: 'selectedDate',
+              type: 'Date',
+              description: 'Currently selected Date object.',
+            },
+            {
+              name: 'selectedDateStr',
+              type: 'string',
+              description: 'Formatted local YYYY-MM-DD string of currently centered date.',
+            },
+            {
+              name: 'isTodaySelected',
+              type: 'boolean',
+              description: 'True when the currently centered date is today.',
+            },
+            {
+              name: 'visibleTicks',
+              type: 'ResolvedTick[]',
+              description: 'Array of resolved ticks currently visible in the calculated viewport window.',
+            },
+            {
+              name: 'theme',
+              type: 'ResolvedRulerTheme',
+              description: 'Resolved Light/Dark theme palette merged with overrides.',
+            },
+            {
+              name: 'tickSpacing / rulerHeight / height / width',
+              type: 'number',
+              description: 'Resolved layout dimensions used by the track and ticks.',
+            },
+            {
+              name: 'minOffset / maxOffset',
+              type: 'number',
+              description: 'Resolved day-offset scroll bounds.',
+            },
+            {
               name: 'scrollToDate',
-              type: '(target: Date | string, animated?: boolean) => void',
+              type: '(targetDate: Date | string, animated?: boolean) => void',
               description: 'Imperatively scroll and snap the ruler to any arbitrary date.',
             },
             {
               name: 'resetToToday',
               type: '(animated?: boolean) => void',
               description: 'Smoothly spring the ruler back to today.',
-            },
-            {
-              name: 'activeDateString',
-              type: 'string',
-              description: 'Formatted local YYYY-MM-DD string of currently centered date.',
-            },
-            {
-              name: 'visibleIndices',
-              type: 'number[]',
-              description: 'Array of day offsets currently visible in the calculated viewport window.',
             },
           ]}
         />

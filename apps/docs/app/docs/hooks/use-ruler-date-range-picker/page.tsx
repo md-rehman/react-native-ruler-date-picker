@@ -123,7 +123,7 @@ export function CustomRangeView() {
         <PropsTable
           data={[
             {
-              name: 'value / initialRange',
+              name: 'value / defaultValue',
               type: 'DateRange',
               description: 'Controlled or initial date range object { start, end }.',
             },
@@ -150,10 +150,28 @@ export function CustomRangeView() {
               description: 'Track boundary bounds.',
             },
             {
+              name: 'ticks',
+              type: "'calendar' | 'metric' | 'minimal' | TickRule[]",
+              default: "'calendar'",
+              description: 'Graduation rule preset or custom TickRule array.',
+            },
+            {
               name: 'tickSpacing',
               type: 'number',
               default: '24',
               description: 'Pixel distance between tick marks.',
+            },
+            {
+              name: 'haptics',
+              type: 'boolean | HapticConfig',
+              default: 'true',
+              description: 'Haptic feedback configuration.',
+            },
+            {
+              name: 'debounceMs',
+              type: 'number',
+              default: '100',
+              description: 'Debounce duration in ms for onChange during continuous scrolling.',
             },
           ]}
         />
@@ -165,19 +183,39 @@ export function CustomRangeView() {
         <PropsTable
           data={[
             {
-              name: 'startOffset',
+              name: 'translateX',
               type: 'SharedValue<number>',
-              description: 'Pixel coordinate of the start handle.',
+              description: 'Continuous Reanimated 3 horizontal pixel translation value.',
             },
             {
-              name: 'endOffset',
-              type: 'SharedValue<number>',
-              description: 'Pixel coordinate of the end handle.',
+              name: 'panGesture',
+              type: 'PanGesture',
+              description: 'Configured Gesture Handler managing dual-handle scroll physics.',
+            },
+            {
+              name: 'startDate / endDate',
+              type: 'Date',
+              description: 'Selected start and end Date objects.',
+            },
+            {
+              name: 'startDateStr / endDateStr',
+              type: 'string',
+              description: 'Formatted YYYY-MM-DD local date strings for start and end handles.',
+            },
+            {
+              name: 'startOffset / endOffset',
+              type: 'number',
+              description: 'Integer day offsets for start and end handles relative to today.',
+            },
+            {
+              name: 'spanDays',
+              type: 'number',
+              description: 'Current duration in days between start and end.',
             },
             {
               name: 'activeHandle',
-              type: "SharedValue<'start' | 'end'>",
-              description: 'Currently focused handle receiving touch input.',
+              type: "'start' | 'end'",
+              description: 'Currently focused handle receiving scroll input.',
             },
             {
               name: 'setActiveHandle',
@@ -185,14 +223,29 @@ export function CustomRangeView() {
               description: 'Imperatively set focus to either handle.',
             },
             {
+              name: 'scrollToHandle',
+              type: "(handle: 'start' | 'end', animated?: boolean) => void",
+              description: 'Focus and scroll the track to either handle.',
+            },
+            {
               name: 'setRange',
-              type: '(range: DateRange) => void',
+              type: '(start: Date | string, end: Date | string) => void',
               description: 'Programmatically reposition both handles to a specific date interval.',
             },
             {
-              name: 'days',
+              name: 'visibleTicks',
+              type: 'ResolvedTick[]',
+              description: 'Resolved ticks visible in the viewport window.',
+            },
+            {
+              name: 'theme',
+              type: 'ResolvedRulerTheme',
+              description: 'Resolved Light/Dark theme palette merged with overrides.',
+            },
+            {
+              name: 'tickSpacing / rulerHeight / height / width / minOffset / maxOffset',
               type: 'number',
-              description: 'Current duration in days between start and end.',
+              description: 'Resolved layout dimensions and scroll boundaries.',
             },
           ]}
         />

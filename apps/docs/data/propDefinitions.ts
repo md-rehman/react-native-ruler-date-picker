@@ -1,21 +1,23 @@
 import { ComponentType } from './examples';
 
-export type PropType = 
-  | 'number' 
-  | 'color' 
-  | 'boolean' 
-  | 'enum' 
+export type PropType =
+  | 'number'
+  | 'color'
+  | 'boolean'
+  | 'enum'
   | 'readonly'
   | 'text'
   | 'date'
   | 'offset'
   | 'tick-rules';
 
+export type Category = 'Selection' | 'Dimensions' | 'Colors' | 'Features';
+
 export interface PropDefinition {
   name: string;
   type: PropType;
   label: string;
-  category: 'Selection' | 'Dimensions' | 'Colors' | 'Features';
+  category: Category;
   defaultValue?: any;
   options?: string[]; // For enum type
   min?: number;
@@ -124,7 +126,7 @@ export const PROP_DEFINITIONS: PropDefinition[] = [
     type: 'number',
     label: 'width',
     category: 'Dimensions',
-    defaultValue: 'Window width',
+    defaultValue: 380,
     min: 200,
     max: 1200,
     step: 10,
@@ -240,7 +242,7 @@ export const PROP_DEFINITIONS: PropDefinition[] = [
     type: 'color',
     label: 'theme.rangeHighlightColor',
     category: 'Colors',
-    defaultValue: 'rgba(59, 130, 246, 0.2)',
+    defaultValue: 'rgba(59, 130, 246, 0.15) (Light) / rgba(96, 165, 250, 0.2) (Dark)',
     description: 'Color for range connecting highlight strip in range mode.',
     isExperimental: true,
   },
@@ -288,6 +290,17 @@ export const PROP_DEFINITIONS: PropDefinition[] = [
     description: 'Text label displayed on the reset button.',
   },
   {
+    name: 'debounceMs',
+    type: 'number',
+    label: 'debounceMs',
+    category: 'Features',
+    defaultValue: 100,
+    min: 0,
+    max: 1000,
+    step: 25,
+    description: 'Debounce ms for onChange during scrolling.',
+  },
+  {
     name: 'accessibilityLabel',
     type: 'text',
     label: 'accessibilityLabel',
@@ -300,8 +313,6 @@ export const PROP_DEFINITIONS: PropDefinition[] = [
 export function getPropGroupsForComponent(componentType: ComponentType): PropGroup[] {
   switch (componentType) {
     case 'RulerDateRangePicker':
-    case 'RulerRangeCompound':
-    case 'useRulerDateRangePicker':
       return [
         {
           id: 'range',
@@ -344,9 +355,94 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
           propNames: [
             'highlight',
             'haptics',
-            'lensEffect',
+            'debounceMs',
             'accessibilityLabel',
           ],
+        },
+      ];
+
+    case 'RulerRangeCompound':
+      return [
+        {
+          id: 'range',
+          label: 'Range Root State',
+          propNames: ['value.start', 'value.end', 'minSpanDays', 'maxSpanDays', 'minDate', 'maxDate', 'locale'],
+        },
+        {
+          id: 'dimensions',
+          label: 'Dimensions & Layout',
+          propNames: [
+            'width',
+            'rulerHeight',
+            'tickSpacing',
+            'tickWidth',
+            'indicator.width',
+            'indicator.height',
+            'indicator.offset',
+          ],
+        },
+        {
+          id: 'rules',
+          label: 'Graduation Rules',
+          propNames: ['ticks'],
+        },
+        {
+          id: 'colors',
+          label: 'Colors & Range Theme',
+          propNames: [
+            'theme.background',
+            'theme.indicatorColor',
+            'theme.accentColor',
+            'theme.rangeHighlightColor',
+            'theme.labelColor',
+            'theme.defaultTickColor',
+          ],
+        },
+        {
+          id: 'features',
+          label: 'Features & Subcomponents',
+          propNames: [
+            'highlight',
+            'haptics',
+            'debounceMs',
+            'accessibilityLabel',
+          ],
+        },
+      ];
+
+    case 'useRulerDateRangePicker':
+      return [
+        {
+          id: 'selection',
+          label: 'Hook Parameters',
+          propNames: ['value.start', 'value.end', 'minSpanDays', 'maxSpanDays', 'minDate', 'maxDate'],
+        },
+        {
+          id: 'dimensions',
+          label: 'Dimensions & Spacing',
+          propNames: ['width', 'rulerHeight', 'tickSpacing', 'tickWidth'],
+        },
+        {
+          id: 'rules',
+          label: 'Graduation Rules',
+          propNames: ['ticks'],
+        },
+        {
+          id: 'colors',
+          label: 'Theme & Highlight',
+          propNames: [
+            'theme.background',
+            'theme.indicatorColor',
+            'theme.accentColor',
+            'theme.labelColor',
+            'theme.defaultTickColor',
+            'theme.rangeHighlightColor',
+          ],
+        },
+        {
+          id: 'features',
+          label: 'Physics & Haptics',
+          propNames: ['haptics', 'debounceMs'],
         },
       ];
 
@@ -367,7 +463,13 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
             'tickWidth',
             'indicator.width',
             'indicator.height',
+            'indicator.offset',
           ],
+        },
+        {
+          id: 'rules',
+          label: 'Graduation Rules',
+          propNames: ['ticks'],
         },
         {
           id: 'colors',
@@ -385,8 +487,11 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
           label: 'Features & Subcomponents',
           propNames: [
             'haptics',
+            'lensEffect',
             'header.showResetToToday',
             'header.resetLabel',
+            'debounceMs',
+            'accessibilityLabel',
           ],
         },
       ];
@@ -401,7 +506,12 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
         {
           id: 'dimensions',
           label: 'Dimensions & Spacing',
-          propNames: ['tickSpacing', 'rulerHeight'],
+          propNames: ['width', 'rulerHeight', 'tickSpacing', 'tickWidth'],
+        },
+        {
+          id: 'rules',
+          label: 'Graduation Rules',
+          propNames: ['ticks'],
         },
         {
           id: 'colors',
@@ -411,7 +521,13 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
             'theme.indicatorColor',
             'theme.accentColor',
             'theme.labelColor',
+            'theme.defaultTickColor',
           ],
+        },
+        {
+          id: 'features',
+          label: 'Physics & Haptics',
+          propNames: ['haptics', 'debounceMs'],
         },
       ];
 
@@ -450,7 +566,6 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
             'theme.accentColor',
             'theme.labelColor',
             'theme.defaultTickColor',
-            'theme.rangeHighlightColor',
           ],
         },
         {
@@ -461,6 +576,7 @@ export function getPropGroupsForComponent(componentType: ComponentType): PropGro
             'lensEffect',
             'header.showResetToToday',
             'header.resetLabel',
+            'debounceMs',
             'accessibilityLabel',
           ],
         },

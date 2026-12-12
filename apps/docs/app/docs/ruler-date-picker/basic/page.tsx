@@ -22,8 +22,8 @@ export default function RulerDatePickerBasicPage() {
     setSelectedDate(date);
     console.log('Selected:', dateStr);
   }}
-  minDate="2026-01-01"
-  maxDate="2026-12-31"
+  minDate={new Date(Date.now() - 30 * 86400000)}
+  maxDate={new Date(Date.now() + 30 * 86400000)}
   tickSpacing={26}
   rulerHeight={64}
   header={{ showResetToToday: true }}
@@ -32,8 +32,8 @@ export default function RulerDatePickerBasicPage() {
   const boundedPickerJsx = `<RulerDatePicker
   value={selectedDate}
   onChange={setSelectedDate}
-  minDate="2026-06-01"
-  maxDate="2026-08-31"
+  minDate={new Date(Date.now() - 4 * 86400000)}
+  maxDate={new Date(Date.now() + 4 * 86400000)}
   tickSpacing={26}
   rulerHeight={64}
 />`;
@@ -46,8 +46,8 @@ export default function RulerDatePickerBasicPage() {
   indicator={{
     width: 3,
     height: 48,
-    borderRadius: 2,
     color: '#0A84FF',
+    style: { borderRadius: 2 },
   }}
 />`;
 
@@ -122,8 +122,6 @@ export default function MyScreen() {
           type="single"
           jsxCode={boundedPickerJsx}
           props={{
-            minDate: new Date(Date.now() - 7 * 86400000),
-            maxDate: new Date(Date.now() + 14 * 86400000),
             tickSpacing: 26,
             rulerHeight: 64,
           }}
@@ -149,8 +147,8 @@ export default function MyScreen() {
             indicator: {
               width: 3,
               height: 48,
-              borderRadius: 2,
               color: '#0A84FF',
+              style: { borderRadius: 2 },
             },
           }}
         />

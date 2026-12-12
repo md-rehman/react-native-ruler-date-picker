@@ -122,7 +122,7 @@ export const EXAMPLE_SECTIONS: ExampleSection[] = [
           rulerHeight: 64,
           lensEffect: {
             magnification: 1.8,
-            radius: 3,
+            radius: 60,
             scaleTicks: false,
           },
           indicator: { width: 2, height: 42 },
@@ -186,7 +186,6 @@ export const EXAMPLE_SECTIONS: ExampleSection[] = [
           haptics: true,
           highlight: true,
           theme: {
-
             background: '#1A1A1E',
             indicatorColor: '#A78BFA',
             accentColor: '#A78BFA',

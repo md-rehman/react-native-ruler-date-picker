@@ -35,7 +35,7 @@ export default function RulerDateRangePickerApiPage() {
       name: 'onChange',
       type: '(payload: DateRangeChangePayload) => void',
       default: '-',
-      description: 'Callback fired on handle drag/snap with { startDate, endDate, dateRange, spanDays }.',
+      description: 'Callback fired on handle drag/snap with { start, end, startDate, endDate, startString, endString, spanDays }.',
       isExperimental: true,
     },
     {

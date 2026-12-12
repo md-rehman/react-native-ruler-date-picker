@@ -86,8 +86,8 @@ export default function BookingScreen() {
     <View style={styles.container}>
       <RulerDateRangePicker
         value={range}
-        onChange={({ startDate, endDate, dateRange }) => {
-          setRange(dateRange);
+        onChange={({ start, end, startDate, endDate }) => {
+          setRange({ start, end });
           console.log('Start:', startDate);
           console.log('End:', endDate);
         }}
