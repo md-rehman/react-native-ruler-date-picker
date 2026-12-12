@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark';
 
 interface ThemeContextType {
   theme: Theme;
@@ -12,28 +12,33 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: any }> = ({ children }) => {
-  const [theme, setTheme] = useState<Theme>('light');
+  const [theme, setTheme] = useState<Theme>('dark');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Check localStorage first
-    const storedTheme = localStorage.getItem('theme-preference') as Theme;
-    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initialTheme = storedTheme || (isDark ? 'dark' : 'light');
-    
+    let initialTheme: Theme = 'dark';
+    try {
+      // Check localStorage first; ignore system preference so dark is always the default
+      const storedTheme = localStorage.getItem('theme-preference');
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        initialTheme = storedTheme;
+      }
+
+      // Initialize glass controls from localStorage
+      const storedAlpha = localStorage.getItem('glass-alpha');
+      const storedBlur = localStorage.getItem('glass-blur');
+      if (storedAlpha) {
+        document.documentElement.style.setProperty('--glass-bg-alpha', storedAlpha);
+      }
+      if (storedBlur) {
+        document.documentElement.style.setProperty('--glass-blur', storedBlur);
+      }
+    } catch {
+      // Keep default dark theme when storage is unavailable
+    }
+
     setTheme(initialTheme);
     document.documentElement.setAttribute('data-theme', initialTheme);
-
-    // Initialize glass controls from localStorage
-    const storedAlpha = localStorage.getItem('glass-alpha');
-    const storedBlur = localStorage.getItem('glass-blur');
-    if (storedAlpha) {
-      document.documentElement.style.setProperty('--glass-bg-alpha', storedAlpha);
-    }
-    if (storedBlur) {
-      document.documentElement.style.setProperty('--glass-blur', storedBlur);
-    }
-    
     setMounted(true);
   }, []);
 
@@ -41,12 +46,16 @@ export const ThemeProvider: React.FC<{ children: any }> = ({ children }) => {
     setTheme((prev) => {
       const newTheme = prev === 'light' ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', newTheme);
-      localStorage.setItem('theme-preference', newTheme);
+      try {
+        localStorage.setItem('theme-preference', newTheme);
+      } catch {
+        // Ignore storage write failures
+      }
       return newTheme;
     });
   };
 
-  // During SSR or before mount, use default 'light' theme
+  // During SSR or before mount, use default 'dark' theme
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
       <div style={{ visibility: mounted ? 'visible' : 'hidden', display: 'contents' }}>

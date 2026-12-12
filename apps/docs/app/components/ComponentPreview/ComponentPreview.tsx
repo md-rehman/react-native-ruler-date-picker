@@ -36,6 +36,8 @@ import {
   DateRange,
 } from 'react-native-ruler-date-picker';
 import { ComponentType } from '../../../data/examples';
+import { useTheme } from '../../../context/ThemeContext';
+import { resolveDocsPreviewTheme } from '../../../utils/previewTheme';
 import styles from './ComponentPreview.module.css';
 
 interface ComponentPreviewProps {
@@ -66,6 +68,7 @@ function HeadlessSingleDemo({
       updateProp('value', s);
     },
     tickSpacing: props.tickSpacing ?? 24,
+    theme: props.theme,
   });
 
   const accentColor = props.theme?.accentColor || '#38BDF8';
@@ -134,6 +137,7 @@ function HeadlessRangeDemo({
     end: new Date(Date.now() + 5 * 86400000),
   });
 
+  const { theme: docsTheme } = useTheme();
   const {
     activeHandle,
     startDate,
@@ -145,6 +149,7 @@ function HeadlessRangeDemo({
     minSpanDays: props.minSpanDays ?? 2,
     maxSpanDays: props.maxSpanDays ?? 20,
     tickSpacing: props.tickSpacing ?? 24,
+    theme: props.theme,
     onChange: (p) => {
       setRange({ start: p.startDate, end: p.endDate });
       updateProp('value.start', p.startString);
@@ -154,6 +159,8 @@ function HeadlessRangeDemo({
 
   const accentColor = props.theme?.accentColor || '#10B981';
   const labelColor = props.theme?.labelColor || '#F1F5F9';
+  const hasExplicitBg = Boolean(props.theme?.background && props.theme.background !== 'transparent');
+  const pillBg = hasExplicitBg || docsTheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
 
   return (
     <View style={rnStyles.headlessContainer}>
@@ -168,10 +175,10 @@ function HeadlessRangeDemo({
       </Text>
 
       <View style={rnStyles.infoRow}>
-        <Text style={[rnStyles.infoPill, { backgroundColor: 'rgba(255,255,255,0.06)', color: labelColor }]}>
+        <Text style={[rnStyles.infoPill, { backgroundColor: pillBg, color: labelColor }]}>
           Span: <Text style={{ color: accentColor, fontWeight: '700' }}>{spanDays ?? 5} days</Text>
         </Text>
-        <Text style={[rnStyles.infoPill, { backgroundColor: 'rgba(255,255,255,0.06)', color: labelColor }]}>
+        <Text style={[rnStyles.infoPill, { backgroundColor: pillBg, color: labelColor }]}>
           Focus: <Text style={{ color: accentColor, fontWeight: '700' }}>{activeHandle?.toUpperCase() || 'START'}</Text>
         </Text>
       </View>
@@ -251,17 +258,24 @@ export default function ComponentPreview({
     }
   }, [props.value]);
 
-  const bgColor = props.theme?.background || 'transparent';
-  const labelColor = props.theme?.labelColor || '#94A3B8';
-  const accentColor = props.theme?.accentColor || '#38BDF8';
+  const { theme: docsTheme } = useTheme();
+  const resolvedTheme = resolveDocsPreviewTheme(props.theme, docsTheme);
+  const effectiveProps = {
+    ...props,
+    theme: resolvedTheme,
+  };
+
+  const bgColor = resolvedTheme.background || 'transparent';
+  const labelColor = resolvedTheme.labelColor;
+  const accentColor = resolvedTheme.accentColor;
 
   const renderContent = () => {
     // 1. Headless Hook Demos
     if (componentType === 'useRulerDatePicker') {
-      return <HeadlessSingleDemo props={props} updateProp={updateProp} />;
+      return <HeadlessSingleDemo props={effectiveProps} updateProp={updateProp} />;
     }
     if (componentType === 'useRulerDateRangePicker') {
-      return <HeadlessRangeDemo props={props} updateProp={updateProp} />;
+      return <HeadlessRangeDemo props={effectiveProps} updateProp={updateProp} />;
     }
 
     // 2. RulerCompound (Single)
@@ -283,7 +297,7 @@ export default function ComponentPreview({
                 setDateStr(str);
                 updateProp('value', str);
               }}
-              {...props}
+              {...effectiveProps}
             >
               <RulerHeader showResetToToday={props.header?.showResetToToday ?? false} />
               <RulerTrack>
@@ -318,7 +332,7 @@ export default function ComponentPreview({
                 updateProp('value.start', startString);
                 updateProp('value.end', endString);
               }}
-              {...props}
+              {...effectiveProps}
             >
               <RulerRangeHeader />
               <RulerRangeTrack />
@@ -344,7 +358,7 @@ export default function ComponentPreview({
 
           <View style={rnStyles.pickerContainer}>
             <RulerDateRangePicker
-              {...props}
+              {...effectiveProps}
               value={range}
               onChange={({ startDate, endDate, startString, endString }) => {
                 setRange({ start: startDate, end: endDate });
@@ -368,7 +382,7 @@ export default function ComponentPreview({
 
         <View style={rnStyles.pickerContainer}>
           <RulerDatePicker
-            {...props}
+            {...effectiveProps}
             value={selectedDate}
             onChange={(date, str) => {
               setSelectedDate(date);

@@ -133,14 +133,17 @@ const jsonLd = {
   ],
 };
 
+const themeInitScript = `(function(){try{var t=localStorage.getItem('theme-preference');var theme=t==='light'||t==='dark'?t:'dark';document.documentElement.setAttribute('data-theme',theme);var a=localStorage.getItem('glass-alpha');var b=localStorage.getItem('glass-blur');if(a){document.documentElement.style.setProperty('--glass-bg-alpha',a);}if(b){document.documentElement.style.setProperty('--glass-blur',b);}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
