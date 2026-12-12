@@ -5,25 +5,30 @@ All notable changes to `react-native-ruler-date-picker` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.2] - 2026-12-12
+## [0.3.0] - 2026-12-13
 
 ### Added
+- **Docs Dark-Mode Default & Live Theme Sync (`apps/docs`)**: Set dark mode as the default for first-time visitors (preserving saved `localStorage` `'light'`/`'dark'` preferences without a pre-hydration flash) and synced `InlinePlayground` and playground `ComponentPreview` pickers with the docs theme toggle.
 - **Docs Feedback Widget (`apps/docs`)**: Added floating feedback widget and server action for submitting user feedback.
 - **Kitchensink Unified Props Inspector (`apps/kitchensink`)**: Consolidated multi-modal controls into an expanded props inspector with tap-outside dismiss, button pop-out animations, and a native color palette picker.
 - **Snack Tooling (`scripts/sync-snack.mjs`)**: Added automated pre-flight ESLint, TypeScript validation, Expo SDK 52 dependency alignment, and Expo CLI session resolution.
 
+### Changed
+- **Min/Max Bounds Clamping (`useRulerDatePicker` & `useRulerDateRangePicker`)**: Enforced `minDate`/`maxDate` bounds clamping on mount (aligning `translateX` and `windowCenter` so ticks remain visible), on controlled `value` updates, on `setRange()`, and when `minDate`/`maxDate` props change dynamically, notifying `onChange` when clamping occurs.
+- **Kitchensink UI Appearance (`apps/kitchensink`)**: Updated Expo `userInterfaceStyle` to `"dark"` in `app.json` to align native UI styling with Kitchensink's dark default.
+
 ### Fixed
-- **Bounds Clamping (`useRulerDatePicker` & `useRulerDateRangePicker`)**: Clamped initial out-of-range `value` / `defaultValue` on mount (aligning `translateX` and `windowCenter` so ticks stay visible), re-clamped when `minDate` / `maxDate` change dynamically, clamped `useRulerDateRangePicker` controlled `value` and `setRange()`, and notified `onChange` when clamping occurs.
 - **Tick Window Caching & Scroll Stability**: Cached visible ticks in `tickWindowCache`, prevented controlled value echoes mid-scroll, kept ticks rendered during fast web scrolling, and increased `DEFAULTS.bufferTicks` to `36`.
+- **Timezone-Safe Local Dates (`apps/docs` & `apps/kitchensink`)**: Replaced UTC `.toISOString().split('T')[0]` formatting and ambiguous date string parsing with timezone-safe local helpers.
 - **Docs & Playground**: Normalized controlled date strings in playground preview, deduplicated `react-native-reanimated` and `react-native-gesture-handler` in Next.js webpack config, aligned the feedback API contract, and updated transparent favicons.
 - **Kitchensink Bundling & Dependencies**: Isolated Metro singletons and symlink resolution, resolved missing `expo-asset` / iOS Metro bundle issues, aligned monorepo Expo SDK 52 / React Native / Babel dependencies, and updated transparent icons and splash assets.
 
 ### Documentation
-- Synchronized props, defaults, theme tokens, `LensConfig`, `HapticConfig`, `useRulerDatePicker`, `useRulerDateRangePicker`, `useHaptics`, and `DateRangeChangePayload` snippets across `apps/docs`, `apps/kitchensink`, and READMEs against `packages/react-native-ruler-date-picker`.
+- Synchronized props, defaults, theme tokens, `LensConfig`, `HapticConfig`, `useRulerDatePicker`, `useRulerDateRangePicker`, `useHaptics`, and `DateRangeChangePayload` snippets across `apps/docs`, `apps/kitchensink`, and READMEs against `packages/react-native-ruler-date-picker`, and documented `minDate`/`maxDate` bounds clamping behavior.
 - Replaced hardcoded calendar dates across docs and live playground examples with relative date calculations (including `±4` days around today for the bounded date demo) and normalized parsed `Date` bounds in `liveCodeParser` / `generateCodeSnippet`.
 
 ### Tests
-- Added unit tests for `tickWindowCache` windowing/sizing and regression tests for `useRulerTickReaction`.
+- Added unit and hook tests for `minDate`/`maxDate` bounds clamping (`boundsClamping.test.ts` and `utils.test.ts`), `tickWindowCache` windowing/sizing, and regression tests for `useRulerTickReaction`.
 
 ## [0.2.1] - 2026-11-11
 

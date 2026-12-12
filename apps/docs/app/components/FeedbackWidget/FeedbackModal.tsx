@@ -116,7 +116,7 @@ export default function FeedbackModal({ isOpen, onClose, pageUrl }: FeedbackModa
         feedback: feedback.trim() || undefined,
         email: email.trim() || undefined,
         page_url: pageUrl || (typeof window !== 'undefined' ? window.location.pathname : '/'),
-        library_version: '0.2.2',
+        library_version: '0.3.0',
         metadata: clientMetadata,
         _hp: honeypot,
       });
@@ -158,7 +158,7 @@ export default function FeedbackModal({ isOpen, onClose, pageUrl }: FeedbackModa
             <div className={styles.headerTitles}>
               <h3 id="feedback-modal-title" className={styles.title}>
                 Share Feedback
-                <span className={styles.badge}>v0.2.2</span>
+                <span className={styles.badge}>v0.3.0</span>
               </h3>
               <span className={styles.subtitle}>Help improve react-native-ruler-date-picker</span>
             </div>
