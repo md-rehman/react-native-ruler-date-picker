@@ -97,6 +97,46 @@ export function computeDayRange(
 }
 
 /**
+ * Clamps a day offset inclusively within `[minOffset, maxOffset]`.
+ */
+export function clampOffset(
+  offset: number,
+  minOffset: number,
+  maxOffset: number
+): number {
+  return Math.max(minOffset, Math.min(offset, maxOffset));
+}
+
+/**
+ * Clamps a `[startOffset, endOffset]` interval within `[minOffset, maxOffset]`
+ * while preserving `minSpanDays` when the bounded window is wide enough.
+ */
+export function clampDateRangeOffsets(
+  startOffset: number,
+  endOffset: number,
+  minOffset: number,
+  maxOffset: number,
+  minSpanDays: number = 1
+): { startOffset: number; endOffset: number } {
+  const orderedStart = Math.min(startOffset, endOffset);
+  const orderedEnd = Math.max(startOffset, endOffset);
+  const maxAvailableSpan = Math.max(0, maxOffset - minOffset);
+  const effectiveMinSpan = Math.min(Math.max(0, minSpanDays), maxAvailableSpan);
+
+  let start = clampOffset(orderedStart, minOffset, maxOffset);
+  let end = clampOffset(orderedEnd, minOffset, maxOffset);
+
+  if (end - start < effectiveMinSpan) {
+    end = Math.min(maxOffset, start + effectiveMinSpan);
+    if (end - start < effectiveMinSpan) {
+      start = Math.max(minOffset, end - effectiveMinSpan);
+    }
+  }
+
+  return { startOffset: start, endOffset: end };
+}
+
+/**
  * Resolves user-provided theme against the system color scheme defaults (Light/Dark).
  */
 export function useResolvedTheme(theme?: RulerTheme): ResolvedRulerTheme {

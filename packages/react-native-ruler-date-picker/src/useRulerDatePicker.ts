@@ -28,6 +28,7 @@ import {
   dateToDayOffset,
   dayOffsetToDate,
   computeDayRange,
+  clampOffset,
   useResolvedTheme,
 } from './utils';
 import { useHaptics } from './useHaptics';
@@ -117,16 +118,21 @@ export function useRulerDatePicker(
     [todayTime, minDate, maxDate]
   );
 
-  // ── Initial Date Calculation ──────────────────────────────────────────────
-  const initialDate = useMemo(() => {
-    return normalizeDate(value ?? defaultValue ?? new Date());
+  // ── Initial Date Calculation (clamped to [minOffset, maxOffset]) ──────────
+  const { initialDate, initialOffsetDays, wasClampedOnMount } = useMemo(() => {
+    const raw = normalizeDate(value ?? defaultValue ?? new Date());
+    const rawOffset = dateToDayOffset(raw, todayTime);
+    const clampedOffset = clampOffset(rawOffset, minOffset, maxOffset);
+    return {
+      initialDate:
+        clampedOffset === rawOffset ? raw : dayOffsetToDate(clampedOffset, todayTime),
+      initialOffsetDays: clampedOffset,
+      wasClampedOnMount: clampedOffset !== rawOffset,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const initialOffsetDays = useMemo(() => {
-    return dateToDayOffset(initialDate, todayTime);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const skipInitialMountTickRef = useRef(wasClampedOnMount);
 
   // ── Animated Values ───────────────────────────────────────────────────────
   const translateX = useSharedValue(-initialOffsetDays * tickSpacing);
@@ -214,6 +220,13 @@ export function useRulerDatePicker(
   // ── Tick Changed Callback ─────────────────────────────────────────────────
   const onTickChanged = useCallback(
     (index: number, enteringFastMode: boolean) => {
+      if (skipInitialMountTickRef.current) {
+        skipInitialMountTickRef.current = false;
+        if (index === initialOffsetDays) {
+          return;
+        }
+      }
+
       if (enteringFastMode) {
         startContinuousHaptic();
       } else {
@@ -245,6 +258,7 @@ export function useRulerDatePicker(
       emitOnChange,
       clearDebounceTimer,
       debounceMs,
+      initialOffsetDays,
       startContinuousHaptic,
       stopContinuousHaptic,
       fireDiscreteHaptic,
@@ -353,7 +367,7 @@ export function useRulerDatePicker(
     (targetDate: Date | string, animated: boolean = true) => {
       const d = normalizeDate(targetDate);
       const offset = dateToDayOffset(d, todayTime);
-      const clampedOffset = Math.max(minOffset, Math.min(offset, maxOffset));
+      const clampedOffset = clampOffset(offset, minOffset, maxOffset);
       const targetX = -clampedOffset * tickSpacing;
 
       stopContinuousHaptic();
@@ -377,6 +391,30 @@ export function useRulerDatePicker(
     },
     [scrollToDate, todayTime]
   );
+
+  // Notify parent on mount when initial value had to be clamped to [minDate, maxDate]
+  useEffect(() => {
+    if (wasClampedOnMount) {
+      emitOnChange(initialDate, formatDateString(initialDate));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-clamp selection and track position if minDate/maxDate bounds change after mount
+  const prevBoundsRef = useRef({ minOffset, maxOffset });
+  useEffect(() => {
+    const prev = prevBoundsRef.current;
+    if (prev.minOffset === minOffset && prev.maxOffset === maxOffset) {
+      return;
+    }
+    prevBoundsRef.current = { minOffset, maxOffset };
+
+    const currentOffset = dateToDayOffset(selectedDate, todayTime);
+    const clampedOffset = clampOffset(currentOffset, minOffset, maxOffset);
+    if (clampedOffset !== currentOffset) {
+      scrollToDate(dayOffsetToDate(clampedOffset, todayTime), true);
+    }
+  }, [minOffset, maxOffset, selectedDate, todayTime, scrollToDate]);
 
   // ── Sync with external controlled value ───────────────────────────────────
   const prevValuePropRef = useRef(value);
