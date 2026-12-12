@@ -149,7 +149,7 @@ export async function submitFeedbackAction(payload: FeedbackPayload): Promise<Fe
     const headerStore = headers();
     const env = payload.env ?? resolveRequestEnv(headerStore);
     const pageUrl = normalizePageUrl(payload.page_url ?? payload.pageUrl);
-    const libraryVersion = (payload.library_version ?? payload.libraryVersion ?? '0.2.1').trim() || '0.2.1';
+    const libraryVersion = (payload.library_version ?? payload.libraryVersion ?? '0.2.2').trim() || '0.2.2';
 
     // 5. Prepare payload matching md-rehman.dev /api/[app]/feedback/add contract
     const requestData = {
