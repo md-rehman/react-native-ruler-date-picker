@@ -192,8 +192,8 @@ export default function RangeBookingScreen() {
     <View style={styles.container}>
       <RulerDateRangePicker
         value={range}
-        onChange={({ startDate, endDate, dateRange }) => {
-          setRange(dateRange);
+        onChange={({ start, end, startDate, endDate }) => {
+          setRange({ start, end });
           console.log('Selected range:', startDate, '→', endDate);
         }}
         minSpanDays={1}
