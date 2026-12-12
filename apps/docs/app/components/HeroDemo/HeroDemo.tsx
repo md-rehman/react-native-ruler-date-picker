@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { View as RNViewComponent, StyleSheet, type ViewProps } from 'react-native';
 const View = RNViewComponent as unknown as React.ComponentType<ViewProps>;
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { RulerDatePicker } from 'react-native-ruler-date-picker';
+import { RulerDatePicker, formatDateString } from 'react-native-ruler-date-picker';
 import styles from './HeroDemo.module.css';
 
 const PRESETS = [
@@ -73,7 +73,7 @@ export default function HeroDemo() {
     setMounted(true);
     const today = new Date();
     setSelectedDate(today);
-    setDateStr(today.toISOString().split('T')[0]);
+    setDateStr(formatDateString(today));
   }, []);
 
   const activePreset = PRESETS[activePresetIndex];
