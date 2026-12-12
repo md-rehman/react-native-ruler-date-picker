@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Snack Tooling (`scripts/sync-snack.mjs`)**: Added automated pre-flight ESLint, TypeScript validation, Expo SDK 52 dependency alignment, and Expo CLI session resolution.
 
 ### Fixed
+- **Bounds Clamping (`useRulerDatePicker` & `useRulerDateRangePicker`)**: Clamped initial out-of-range `value` / `defaultValue` on mount (aligning `translateX` and `windowCenter` so ticks stay visible), re-clamped when `minDate` / `maxDate` change dynamically, clamped `useRulerDateRangePicker` controlled `value` and `setRange()`, and notified `onChange` when clamping occurs.
 - **Tick Window Caching & Scroll Stability**: Cached visible ticks in `tickWindowCache`, prevented controlled value echoes mid-scroll, kept ticks rendered during fast web scrolling, and increased `DEFAULTS.bufferTicks` to `36`.
 - **Docs & Playground**: Normalized controlled date strings in playground preview, deduplicated `react-native-reanimated` and `react-native-gesture-handler` in Next.js webpack config, aligned the feedback API contract, and updated transparent favicons.
 - **Kitchensink Bundling & Dependencies**: Isolated Metro singletons and symlink resolution, resolved missing `expo-asset` / iOS Metro bundle issues, aligned monorepo Expo SDK 52 / React Native / Babel dependencies, and updated transparent icons and splash assets.

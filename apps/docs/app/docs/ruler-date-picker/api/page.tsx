@@ -38,13 +38,13 @@ export default function RulerDatePickerApiPage() {
       name: 'minDate',
       type: 'Date | string',
       default: 'Today - 365 days',
-      description: 'Earliest selectable boundary date. The ruler clamps scroll bounds and ticks to this date.',
+      description: 'Earliest selectable boundary date. Clamps ticks, scroll bounds, initial/controlled values, and dynamic bound updates (emitting onChange if clamped).',
     },
     {
       name: 'maxDate',
       type: 'Date | string',
       default: 'Today + 365 days',
-      description: 'Latest selectable boundary date. The ruler clamps scroll bounds and ticks to this date.',
+      description: 'Latest selectable boundary date. Clamps ticks, scroll bounds, initial/controlled values, and dynamic bound updates (emitting onChange if clamped).',
     },
     {
       name: 'locale',

@@ -127,7 +127,7 @@ export default function MyScreen() {
           }}
         />
         <p style={{ marginTop: 16 }}>
-          When the user scrolls past boundary limits, inertial physics smoothly dampens and snaps back to the allowable edge.
+          When the user scrolls past boundary limits, inertial physics smoothly dampens and snaps back to the allowable edge. If the initial <code>value</code> / <code>defaultValue</code> (or dynamically updated <code>minDate</code> / <code>maxDate</code>) falls outside bounds, the picker automatically clamps selection and scroll position to the nearest boundary and notifies <code>onChange</code>.
         </p>
       </section>
 
